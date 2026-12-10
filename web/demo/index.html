@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Демо ИИ-трекера SOFIA</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <span class="logo">Трекер SOFIA</span>
+    <span class="demo-badge">Демо: все люди выдуманные</span>
+  </header>
+
+  <main class="pick" id="pick">
+    <h1>Демо ИИ-трекера SOFIA</h1>
+    <p class="lead">Все люди и отчёты выдуманные. Выберите, чей отчёт примерить.</p>
+    <ul class="cards" id="cards"></ul>
+    <p class="alt"><a href="https://t.me/sofia_tracker_demo_bot" target="_blank" rel="noopener">То же самое в Telegram</a></p>
+  </main>
+
+  <main class="chat-screen" id="chat" hidden>
+    <div class="chat-head">
+      <div class="who">
+        <div class="who-name" id="who-name"></div>
+        <div class="who-sub" id="who-sub"></div>
+      </div>
+      <button class="btn ghost" id="switch">Сменить человека</button>
+    </div>
+    <div class="messages" id="messages" aria-live="polite"></div>
+    <form class="composer" id="form">
+      <textarea id="input" rows="1" maxlength="1000" placeholder="Напишите сообщение…" aria-label="Сообщение"></textarea>
+      <button class="btn primary" id="send" type="submit">Отправить</button>
+    </form>
+    <p class="note">Это прототип. Не вводите настоящие личные данные.
+      <a href="https://t.me/sofia_tracker_demo_bot" target="_blank" rel="noopener">То же самое в Telegram</a></p>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
