@@ -1,20 +1,25 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Демо ИИ-трекера SOFIA</title>
+  <title>Демо Sofia AI Трекера</title>
+  <link rel="stylesheet" href="../theme.css">
   <link rel="stylesheet" href="style.css">
+  <script src="../theme.js"></script>
 </head>
 <body>
   <header class="top">
-    <span class="logo">Трекер SOFIA</span>
-    <span class="demo-badge">Демо: все люди выдуманные</span>
+    <a class="back-link" href="../">← На главную</a>
+    <a class="logo" href="../"><span class="logo-mark" aria-hidden="true">✦</span><span class="logo-name grad">Sofia AI</span><span class="logo-sub">· Трекер</span></a>
+    <span class="spacer"></span>
+    <span class="demo-badge">Демо: данные выдуманные</span>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Сменить тему">☀︎</button>
   </header>
 
   <main class="pick" id="pick">
-    <h1>Демо ИИ-трекера SOFIA</h1>
-    <p class="lead">Все люди и отчёты выдуманные. Выберите, чей отчёт примерить.</p>
+    <h1>Выберите, чей отчёт примерить</h1>
+    <p class="lead">Все люди и отчёты выдуманные. Трекер ведёт выбранного человека по плану из его отчёта.</p>
     <ul class="cards" id="cards"></ul>
     <p class="alt"><a href="https://t.me/sofia_tracker_demo_bot" target="_blank" rel="noopener">То же самое в Telegram</a></p>
   </main>

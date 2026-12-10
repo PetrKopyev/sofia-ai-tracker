@@ -1,16 +1,19 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Трекер SOFIA · куратор</title>
+  <title>Sofia AI Трекер · куратор</title>
+  <link rel="stylesheet" href="../theme.css">
   <link rel="stylesheet" href="style.css">
+  <script src="../theme.js"></script>
 </head>
 <body>
   <header class="top">
     <div class="brand">
-      <span class="logo">Трекер SOFIA · куратор</span>
+      <a class="logo" href="../"><span class="logo-mark" aria-hidden="true">✦</span><span class="logo-name grad">Sofia AI</span><span class="logo-sub">· Трекер</span></a>
+      <span class="badge violet">куратор</span>
       <span class="demo-badge">Демо: данные выдуманные</span>
     </div>
     <div class="actions">
@@ -18,6 +21,7 @@
       <button class="btn ghost" id="tick">Прогнать чек-ин сейчас</button>
       <button class="btn ghost" id="reset">Сбросить демо</button>
     </div>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Сменить тему">☀︎</button>
   </header>
 
   <main class="layout" id="app" hidden>

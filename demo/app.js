@@ -1,6 +1,6 @@
 const API = "https://ruuhqebefwscsrljaktj.supabase.co/functions/v1/web-chat";
 const POLL_MS = 5000;
-const ROLE = { user: "Вы", bot: "Трекер SOFIA", curator: "Куратор" };
+const ROLE = { user: "Вы", bot: "Трекер Sofia AI", curator: "Куратор" };
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -163,7 +163,7 @@ function renderCards(personas) {
     const btn = document.createElement("button");
     btn.className = "card";
     btn.type = "button";
-    btn.innerHTML = '<span class="card-name"></span><span class="card-meta"></span><span class="card-situation"></span>';
+    btn.innerHTML = '<span class="card-name"></span><span class="card-meta"></span><span class="card-situation"></span><span class="badge violet">Для себя</span>';
     btn.children[0].textContent = p.name;
     btn.children[1].textContent = `${p.age} · ${p.city}`;
     btn.children[2].textContent = p.situation;
