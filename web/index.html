@@ -1,32 +1,65 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ИИ-трекер SOFIA</title>
+  <title>Sofia AI Трекер</title>
+  <link rel="stylesheet" href="theme.css">
+  <script src="theme.js"></script>
   <style>
-    :root { --text: #1d1b26; --muted: #6e6a7c; --accent: #6c4cf1; --accent-soft: #efeafe; --line: #e6e3ef; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--text); background: #f6f5fa; }
-    * { box-sizing: border-box; }
-    body { margin: 0; line-height: 1.5; }
-    main { max-width: 560px; margin: 12vh auto; padding: 0 24px; }
-    h1 { font-size: 28px; margin: 0 0 12px; }
-    p { color: var(--muted); font-size: 16px; margin: 0 0 24px; }
-    .links { display: flex; flex-direction: column; gap: 10px; }
-    a { display: block; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--accent); font-weight: 600; text-decoration: none; }
-    a:hover { background: var(--accent-soft); }
-    a.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    a.primary:hover { background: #5a3be0; }
+    .hero { max-width: 760px; margin: 0 auto; padding: 72px 24px 40px; }
+    h1 { font-size: 56px; line-height: 1.08; font-weight: 800; letter-spacing: -.025em; }
+    .sub { color: var(--muted); font-size: 19px; line-height: 1.55; margin: 22px 0 28px; }
+    .points { display: flex; flex-direction: column; gap: 14px; margin-bottom: 32px; }
+    .points li { display: flex; gap: 12px; align-items: flex-start; font-size: 16px; }
+    .tick {
+      flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center;
+      border: 1.5px solid var(--accent); color: var(--accent); font-size: 12px; font-weight: 700;
+    }
+    .note-box {
+      border: 1px solid var(--accent-line); background: var(--accent-soft); border-radius: 12px;
+      padding: 12px 16px; font-size: 14px; margin-bottom: 28px;
+    }
+    .note-box b { color: var(--accent); }
+    .badges { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 32px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .cta .btn { padding: 14px 24px; font-size: 16px; border-radius: 12px; }
+    .code-link { margin-top: 20px; font-size: 14px; }
+    .code-link a { color: var(--muted); }
+    .code-link a:hover { color: var(--text); }
+    footer { max-width: 760px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 12px; font-family: var(--mono); }
+    @media (max-width: 760px) {
+      .hero { padding: 36px 16px 24px; }
+      h1 { font-size: 34px; }
+      .sub { font-size: 16px; }
+      .cta .btn { width: 100%; }
+      footer { padding: 16px; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <h1>ИИ-трекер SOFIA</h1>
-    <p>Демо-прототип: ИИ ведёт человека по плану из профориентационного отчёта, напоминает о шагах и вовремя зовёт куратора. Все люди и отчёты выдуманные.</p>
-    <div class="links">
-      <a class="primary" href="demo/">Попробовать в браузере</a>
-      <a href="https://t.me/sofia_tracker_demo_bot" target="_blank" rel="noopener">Бот в Telegram</a>
-      <a href="https://github.com/PetrKopyev/sofia-ai-tracker" target="_blank" rel="noopener">Репозиторий</a>
+  <header class="top">
+    <a class="logo" href="./"><span class="logo-mark" aria-hidden="true">✦</span><span class="logo-name grad">Sofia AI</span><span class="logo-sub">· Трекер</span></a>
+    <span class="spacer"></span>
+    <span class="demo-badge">Демо: данные выдуманные</span>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Сменить тему">☀︎</button>
+  </header>
+
+  <main class="hero">
+    <h1><span class="grad">Sofia AI</span> трекер ведёт человека от отчёта к результату</h1>
+    <p class="sub">Прототип для тестового задания: ИИ сопровождает человека по плану из профориентационного отчёта. Все люди и отчёты выдуманные.</p>
+    <ul class="points">
+      <li><span class="tick" aria-hidden="true">✓</span>Цели на 30 дней из плана действий</li>
+      <li><span class="tick" aria-hidden="true">✓</span>Чек-ины и помощь, когда человек застрял</li>
+      <li><span class="tick" aria-hidden="true">✓</span>Куратор видит, кто на грани отписки, и получает готовый черновик сообщения</li>
+    </ul>
+    <div class="cta">
+      <a class="btn primary" href="demo/">Попробовать в браузере</a>
+      <a class="btn ghost" href="https://t.me/sofia_tracker_demo_bot" target="_blank" rel="noopener">Бот в Telegram</a>
     </div>
+    <p class="code-link"><a href="https://github.com/PetrKopyev/sofia-ai-tracker" target="_blank" rel="noopener">Код на GitHub</a></p>
   </main>
+
+  <footer>Независимый прототип для тестового задания, не продукт Sofia AI.</footer>
 </body>
 </html>
