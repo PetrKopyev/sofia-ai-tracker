@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Трекер SOFIA · куратор</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">Трекер SOFIA · куратор</span>
+      <span class="demo-badge">Демо: данные выдуманные</span>
+    </div>
+    <div class="actions">
+      <span class="updated" id="updated"></span>
+      <button class="btn ghost" id="tick">Прогнать чек-ин сейчас</button>
+      <button class="btn ghost" id="reset">Сбросить демо</button>
+    </div>
+  </header>
+
+  <main class="layout" id="app" hidden>
+    <section class="queue" aria-label="Очередь">
+      <div class="queue-head">
+        <h2>Очередь</h2>
+        <span class="hint">по риску и близости продления</span>
+      </div>
+      <ul class="rows" id="rows"></ul>
+    </section>
+    <section class="card" id="card" aria-label="Карточка">
+      <div class="empty">Выберите человека слева, чтобы увидеть, почему он в зоне риска, и ответить ему.</div>
+    </section>
+  </main>
+
+  <main class="gate" id="gate" hidden>
+    <h1>Нужна ссылка куратора</h1>
+    <p>Эта страница открывается по личной ссылке куратора. Попросите новую ссылку у администратора трекера и откройте её целиком.</p>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
