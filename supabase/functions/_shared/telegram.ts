@@ -1,5 +1,11 @@
 export type Button = { text: string; data: string };
 
+export class TelegramError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 async function call(method: string, body: Record<string, unknown>): Promise<void> {
   let res: Response;
   try {
@@ -9,9 +15,9 @@ async function call(method: string, body: Record<string, unknown>): Promise<void
       body: JSON.stringify(body),
     });
   } catch {
-    throw new Error(`Telegram ${method}: сетевая ошибка`);
+    throw new TelegramError(`Telegram ${method}: сетевая ошибка`, 0);
   }
-  if (!res.ok) throw new Error(`Telegram ${method}: ${res.status} ${(await res.json()).description}`);
+  if (!res.ok) throw new TelegramError(`Telegram ${method}: ${res.status} ${(await res.json()).description}`, res.status);
 }
 
 export function sendMessage(chatId: number, text: string, buttons?: Button[][]): Promise<void> {

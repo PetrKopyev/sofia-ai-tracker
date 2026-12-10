@@ -1,9 +1,10 @@
-import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertRejects, assertStringIncludes } from "jsr:@std/assert@1";
 import { checkinPerson, claimDue, currentStep, type Send, summaryDue } from "./checkin.ts";
 import type { Deps } from "./core.ts";
 import { MockLLM, type MockReply } from "./llm.ts";
 import { MemoryStore } from "./memstore.ts";
 import { checkinQuestion, curatorDraft, renewalSummary } from "./prompts.ts";
+import { TelegramError } from "./telegram.ts";
 import type { Checkin, Person, Step, StepStatus } from "./types.ts";
 
 const cfg = { demoMode: false, intervalMinutes: 10080, liveIntervalMinutes: 10 };
@@ -223,4 +224,20 @@ Deno.test("checkin: человек занят разговором — чек-и
   assert(await checkinPerson(await store.person(person.id), deps, send));
   assertEquals(sent.length, 1);
   assertEquals((await store.person(person.id)).busy_until, null);
+});
+
+Deno.test("checkin: 403 от Telegram — чек-ины останавливаются без исключения", async () => {
+  const { store, deps, person } = await setup(["todo"]);
+  const send: Send = () => Promise.reject(new TelegramError("Telegram sendMessage: 403 Forbidden: bot was blocked by the user", 403));
+  assertEquals(await checkinPerson(await store.person(person.id), deps, send), null);
+  assertEquals((await store.person(person.id)).next_checkin_at, null);
+  assertEquals(store.checkins.length, 0);
+});
+
+Deno.test("checkin: прочие ошибки отправки пробрасываются, чек-ины не останавливаются", async () => {
+  const { store, deps, person } = await setup(["todo"]);
+  const send: Send = () => Promise.reject(new TelegramError("Telegram sendMessage: 500 oops", 500));
+  const current = await store.person(person.id);
+  await assertRejects(() => checkinPerson(current, deps, send), TelegramError);
+  assert((await store.person(person.id)).next_checkin_at !== null);
 });

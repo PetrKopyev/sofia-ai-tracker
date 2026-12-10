@@ -9,6 +9,7 @@ import {
   curatorDraftRequest,
   renewalSummary,
 } from "./prompts.ts";
+import { TelegramError } from "./telegram.ts";
 import type { Checkin, Person, RiskFlag, Step } from "./types.ts";
 
 export const BATCH = 20;
@@ -75,6 +76,11 @@ export async function checkinPerson(person: Person, deps: Deps, send: Send): Pro
   }
   try {
     return await checkinLocked(person, deps, send);
+  } catch (e) {
+    if (!(e instanceof TelegramError) || e.status !== 403) throw e;
+    console.error("checkin: бот заблокирован, чек-ины остановлены", person.id, e.message);
+    await deps.store.updatePerson(person.id, { next_checkin_at: null });
+    return null;
   } finally {
     await deps.store.unlockPerson(person.id, locked);
   }
