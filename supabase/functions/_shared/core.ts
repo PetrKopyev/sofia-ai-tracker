@@ -2,7 +2,7 @@ import { runAgent } from "./agent.ts";
 import { CRISIS_PRIORITY, raiseAlert } from "./alerts.ts";
 import { cadence, dayMs, db, hourMs, reportById, shift, type Store, SupabaseStore, windowStart } from "./db.ts";
 import { type LLM, makeLLM } from "./llm.ts";
-import { crisisDraft, goalsFallback, greeting, LLM_FALLBACK, PRIVACY_NOTE } from "./prompts.ts";
+import { crisisDraft, goalsFallback, goalsReoffer, greeting, LLM_FALLBACK, PRIVACY_NOTE } from "./prompts.ts";
 import { computeRisk, type RiskResult } from "./risk.ts";
 import { check, SAFETY_REPLY } from "./safety.ts";
 import type { Channel, Person } from "./types.ts";
@@ -204,4 +204,10 @@ export async function startPerson(
   }
   await botSay(store, person, proposal, channel, now);
   return { person, replies: [hello, proposal] };
+}
+
+export async function reofferGoals(deps: Deps, person: Person): Promise<string> {
+  const text = goalsReoffer(reportById(person.report_id!)!);
+  await botSay(deps.store, person, text, person.channel, deps.now());
+  return text;
 }

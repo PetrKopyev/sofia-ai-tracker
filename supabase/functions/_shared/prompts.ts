@@ -108,6 +108,11 @@ export function goalsFallback(report: Report): string {
   return `Предлагаю на ближайшие 30 дней начать с трёх шагов плана:\n${steps}\nПодходит?`;
 }
 
+export function goalsReoffer(report: Report): string {
+  const steps = report.actionPlan.slice(0, 3).map((s, i) => `${i + 1}. ${s.title}`).join("\n");
+  return `Предлагаю на ближайшие 30 дней такие цели из вашего плана:\n${steps}\nКакие берём? Можно ответить номерами или своими словами.`;
+}
+
 export function curatorDraft(name: string): string {
   return `Здравствуйте, ${name}! Это ваш куратор SOFIA. Вижу, что с планом сейчас непросто. Давайте созвонимся на 15 минут: разберём, что мешает, и подберём шаг полегче. Когда вам удобно?`;
 }

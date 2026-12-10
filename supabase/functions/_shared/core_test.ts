@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { type Deps, handleUserMessage, limitLLM, LLM_DAILY_LIMIT, startPerson } from "./core.ts";
+import { type Deps, handleUserMessage, limitLLM, LLM_DAILY_LIMIT, reofferGoals, startPerson } from "./core.ts";
 import { reportById } from "./db.ts";
 import { MockLLM, type MockReply } from "./llm.ts";
 import { MemoryStore } from "./memstore.ts";
@@ -156,3 +156,17 @@ Deno.test("core: веб-приветствие предупреждает о л�
   assertEquals(tg.person.tg_name, "Игорь");
   assertEquals(store.reports.map((r) => r.id), ["r-anna", "r-igor"]);
 });
+
+for (const onboarding of ["goals_proposed", "new"] as const) {
+  Deno.test(`core: reofferGoals (${onboarding}) — цели из плана списком, без LLM, сохраняется как ответ бота`, async () => {
+    const { store, llm, deps, person } = await setup();
+    await store.updatePerson(person.id, { onboarding });
+    const text = await reofferGoals(deps, await store.person(person.id));
+    const plan = reportById("r-anna")!.actionPlan;
+    assert(text.includes(`1. ${plan[0].title}\n2. ${plan[1].title}\n3. ${plan[2].title}\n`));
+    assert(text.endsWith("Какие берём? Можно ответить номерами или своими словами."));
+    assert(!/\bs\d\b/.test(text));
+    assertEquals(llm.requests.length, 0);
+    assertEquals(store.messages.map((m) => [m.role, m.text]), [["bot", text]]);
+  });
+}

@@ -1,4 +1,4 @@
-import { type Deps, defaultDeps, handleUserMessage, startPerson } from "../_shared/core.ts";
+import { type Deps, defaultDeps, handleUserMessage, reofferGoals, startPerson } from "../_shared/core.ts";
 import { db, reportById, windowStart } from "../_shared/db.ts";
 import { REPORTS } from "../_shared/reports_data.ts";
 import { secretEquals } from "../_shared/secret.ts";
@@ -33,7 +33,6 @@ const PICK: Button[][] = REPORTS.map((r) => [{
 
 async function progress(deps: Deps, personId: string): Promise<string> {
   const steps = await deps.store.steps(personId);
-  if (!steps.length) return "Цели ещё не выбраны. Напишите, подходят ли предложенные цели.";
   const done = steps.filter((s) => s.status === "done").length;
   return [
     `Сделано ${done} из ${steps.length}:`,
@@ -80,6 +79,9 @@ async function onMessage(deps: Deps, msg: NonNullable<Update["message"]>) {
     return sendMessage(chatId, WELCOME, PICK);
   }
   if (!person) return sendMessage(chatId, WELCOME, PICK);
+  if ((command === "/start" || command === "/progress") && person.onboarding !== "active") {
+    return sendMessage(chatId, await reofferGoals(deps, person));
+  }
   if (command === "/start") {
     return sendMessage(chatId, `С возвращением, ${person.display_name}! Напишите, как продвигается план, или отправьте /progress.`);
   }
