@@ -1,4 +1,6 @@
-.pick { max-width: 960px; margin: 0 auto; padding: 48px 24px 56px; }
+body { display: flex; flex-direction: column; height: 100dvh; }
+.top { flex: none; }
+.pick { flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 960px; margin: 0 auto; padding: 48px 24px 56px; }
 .pick h1 { font-size: 36px; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; }
 .lead { color: var(--muted); font-size: 16px; margin: 10px 0 28px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
@@ -16,7 +18,7 @@
 
 .chat-screen {
   display: flex; flex-direction: column; max-width: 760px; margin: 0 auto;
-  height: calc(100vh - 57px); padding: 16px 24px 10px;
+  flex: 1; min-height: 0; width: 100%; padding: 16px 24px 10px;
 }
 .chat-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -42,7 +44,12 @@ textarea { flex: 1; width: auto; resize: none; max-height: 120px; border-radius:
 @media (max-width: 760px) {
   .pick { padding: 24px 16px 32px; }
   .pick h1 { font-size: 26px; }
-  .chat-screen { padding: 10px 12px 8px; height: calc(100dvh - 57px); }
+  .chat-screen { padding: 10px 12px 8px; }
+  .top { flex-wrap: nowrap; gap: 6px; }
+  .top .logo { gap: 6px; }
+  .top .logo-mark { width: 28px; height: 28px; }
+  .top .logo-sub, .back-text { display: none; }
+  .top .demo-badge { font-size: 10px; padding: 3px 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .messages .msg { max-width: 88%; }
   .chat-head { flex-wrap: wrap; }
   .top .spacer { margin-left: 0; }

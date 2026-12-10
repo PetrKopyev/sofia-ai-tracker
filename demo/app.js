@@ -156,6 +156,12 @@ async function send(text) {
       return openPicker(true);
     }
     toast(e.message);
+    const input = $("input");
+    if (!input.value) {
+      input.value = text;
+      input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
+    }
+    input.focus();
     await loadHistory();
   }
 }
