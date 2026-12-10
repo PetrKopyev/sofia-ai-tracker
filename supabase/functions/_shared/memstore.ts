@@ -1,5 +1,5 @@
-import type { Config, GoalInput, NewPerson, NewTrace, StepInput, Store, TraceFilter } from "./db.ts";
-import type { Alert, Channel, Checkin, Goal, Message, Person, Step, Trace } from "./types.ts";
+import { type Config, type GoalInput, type NewPerson, type NewTrace, type StepInput, type Store, type TraceFilter, UniqueViolation } from "./db.ts";
+import type { Alert, Channel, Checkin, Goal, Message, Person, Report, Step, Trace } from "./types.ts";
 
 export class MemoryStore implements Store {
   people: Person[] = [];
@@ -9,9 +9,11 @@ export class MemoryStore implements Store {
   traces: Trace[] = [];
   alerts: Alert[] = [];
   checkins: Checkin[] = [];
+  reports: Report[] = [];
+  rates = new Map<string, number>();
   private seq = 0;
 
-  constructor(public cfg: Config = { demoMode: false, intervalMinutes: 10080 }) {}
+  constructor(public cfg: Config = { demoMode: false, intervalMinutes: 10080, liveIntervalMinutes: 10 }) {}
 
   private now = () => new Date().toISOString();
 
@@ -39,7 +41,10 @@ export class MemoryStore implements Store {
       risk_score: 0,
       risk_flag: "none",
       risk_reasons: [],
+      risk_positives: [],
       is_demo_seed: false,
+      busy_until: null,
+      tg_name: null,
       created_at: this.now(),
       ...p,
     };
@@ -126,6 +131,9 @@ export class MemoryStore implements Store {
   }
 
   addAlert(personId: string, reason: string, priority: number, draft: string | null) {
+    if (this.alerts.some((a) => a.person_id === personId && a.status === "new")) {
+      return Promise.reject(new UniqueViolation("curator_alerts_one_new"));
+    }
     const id = ++this.seq;
     this.alerts.push({
       id,
@@ -140,8 +148,10 @@ export class MemoryStore implements Store {
     return Promise.resolve(id);
   }
 
-  latestNewAlert(personId: string) {
-    return Promise.resolve(this.alerts.filter((a) => a.person_id === personId && a.status === "new").at(-1) ?? null);
+  latestNewAlert(personId: string): Promise<Alert | null> {
+    const open = this.alerts.filter((a) => a.person_id === personId && a.status === "new")
+      .sort((a, b) => b.priority - a.priority || b.id - a.id);
+    return Promise.resolve(open[0] ?? null);
   }
 
   setAlertDraft(id: number, draft: string) {
@@ -150,8 +160,7 @@ export class MemoryStore implements Store {
   }
 
   markCheckinReplied(personId: string, at: string) {
-    const last = this.checkins.filter((c) => c.person_id === personId && !c.replied_at).at(-1);
-    if (last) last.replied_at = at;
+    for (const c of this.checkins) if (c.person_id === personId && !c.replied_at) c.replied_at = at;
     return Promise.resolve();
   }
 
@@ -164,7 +173,7 @@ export class MemoryStore implements Store {
     return Promise.resolve(
       this.people.filter((p) => p.onboarding === "active" && p.next_checkin_at && p.next_checkin_at <= now)
         .sort((a, b) => a.next_checkin_at!.localeCompare(b.next_checkin_at!)).slice(0, limit)
-        .map((p) => ({ id: p.id, next_checkin_at: p.next_checkin_at })),
+        .map((p) => ({ id: p.id, next_checkin_at: p.next_checkin_at, is_demo_seed: p.is_demo_seed })),
     );
   }
 
@@ -180,6 +189,31 @@ export class MemoryStore implements Store {
 
   addCheckin(personId: string, kind: Checkin["kind"]) {
     this.checkins.push({ id: ++this.seq, person_id: personId, kind, sent_at: this.now(), replied_at: null });
+    return Promise.resolve();
+  }
+
+  upsertReport(r: Report) {
+    this.reports = [...this.reports.filter((x) => x.id !== r.id), r];
+    return Promise.resolve();
+  }
+
+  rateHit(key: string, windowStart: string) {
+    const k = `${key}|${windowStart}`;
+    const count = (this.rates.get(k) ?? 0) + 1;
+    this.rates.set(k, count);
+    return Promise.resolve(count);
+  }
+
+  lockPerson(id: string, now: string, until: string) {
+    const p = this.people.find((p) => p.id === id)!;
+    if (p.busy_until && p.busy_until >= now) return Promise.resolve(false);
+    p.busy_until = until;
+    return Promise.resolve(true);
+  }
+
+  unlockPerson(id: string, until: string) {
+    const p = this.people.find((p) => p.id === id)!;
+    if (p.busy_until === until) p.busy_until = null;
     return Promise.resolve();
   }
 }

@@ -35,7 +35,10 @@ export type Person = {
   risk_score: number;
   risk_flag: RiskFlag;
   risk_reasons: string[];
+  risk_positives: string[];
   is_demo_seed: boolean;
+  busy_until: string | null;
+  tg_name: string | null;
   created_at: string;
 };
 

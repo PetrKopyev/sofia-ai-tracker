@@ -1,5 +1,6 @@
 import { claimDue, checkinPerson, type Send } from "../_shared/checkin.ts";
 import { defaultDeps } from "../_shared/core.ts";
+import { secretEquals } from "../_shared/secret.ts";
 import { sendMessage } from "../_shared/telegram.ts";
 
 const SECRET = Deno.env.get("CRON_SECRET")!;
@@ -9,7 +10,7 @@ const send: Send = async (person, text) => {
 };
 
 Deno.serve(async (req) => {
-  if (req.headers.get("x-cron-secret") !== SECRET) return new Response("unauthorized", { status: 401 });
+  if (!(await secretEquals(req.headers.get("x-cron-secret"), SECRET))) return new Response("unauthorized", { status: 401 });
   const deps = defaultDeps();
   const people = await claimDue(deps.store, deps.now(), await deps.store.config());
   const results = await Promise.all(people.map(async (person) => {

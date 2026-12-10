@@ -1,9 +1,9 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { type Deps, handleUserMessage, startPerson } from "./core.ts";
+import { type Deps, handleUserMessage, limitLLM, LLM_DAILY_LIMIT, startPerson } from "./core.ts";
 import { reportById } from "./db.ts";
 import { MockLLM, type MockReply } from "./llm.ts";
 import { MemoryStore } from "./memstore.ts";
-import { LLM_FALLBACK } from "./prompts.ts";
+import { LLM_FALLBACK, PRIVACY_NOTE } from "./prompts.ts";
 import { SAFETY_REPLY } from "./safety.ts";
 
 async function setup(queue: MockReply[] = []) {
@@ -95,4 +95,64 @@ Deno.test("core: startPerson без LLM — шаблон целей из пла�
   assert(replies[1].includes(reportById("r-anna")!.actionPlan[0].title));
   assert(!/\bs\d\b/.test(replies[1]));
   assertEquals(store.traces[0].kind, "llm_error");
+});
+
+Deno.test("core: сообщения одного человека обрабатываются по очереди", async () => {
+  const { store, deps, person } = await setup([{ content: "Ответ 1" }, { content: "Ответ 2" }]);
+  const [a, b] = await Promise.all([
+    handleUserMessage(person.id, "первое", "telegram", deps),
+    handleUserMessage(person.id, "второе", "telegram", deps),
+  ]);
+  assertEquals([a.replies, b.replies], [["Ответ 1"], ["Ответ 2"]]);
+  assertEquals(store.messages.map((m) => m.text), ["первое", "Ответ 1", "второе", "Ответ 2"]);
+  assertEquals((await store.person(person.id)).busy_until, null);
+});
+
+Deno.test("core: занятый человек — сообщение ждёт освобождения", async () => {
+  const { store, deps, person } = await setup([{ content: "Готово" }]);
+  await store.updatePerson(person.id, { busy_until: new Date(Date.now() + 1500).toISOString() });
+  const out = await handleUserMessage(person.id, "я тут", "telegram", deps);
+  assertEquals(out.replies, ["Готово"]);
+  assertEquals((await store.person(person.id)).busy_until, null);
+});
+
+Deno.test("core: дневной лимит LLM — заготовка без вызова модели", async () => {
+  const { store, llm, deps, person } = await setup([{ content: "не должен прийти" }]);
+  const day = new Date().toISOString().slice(0, 10);
+  store.rates.set(`llm:${day}|${day}T00:00:00.000Z`, LLM_DAILY_LIMIT);
+  const out = await handleUserMessage(person.id, "привет", "telegram", { ...deps, llm: limitLLM(store, llm) });
+  assertEquals(out.replies, [LLM_FALLBACK]);
+  assertEquals(llm.requests.length, 0);
+  assert(store.traces.find((t) => t.kind === "llm_error")!.reason!.includes("лимит"));
+});
+
+Deno.test("core: повторный кризис не создаёт второй алерт", async () => {
+  const { store, deps, person } = await setup();
+  await store.addAlert(person.id, "злится", 2, "черновик");
+  await handleUserMessage(person.id, "не хочу жить", "telegram", deps);
+  await handleUserMessage(person.id, "не хочу жить", "telegram", deps);
+  assertEquals(store.alerts.length, 1);
+  assertEquals([store.alerts[0].priority, store.alerts[0].reason], [100, "злится; Кризисное сообщение"]);
+  assert(store.alerts[0].draft!.includes("8-800-2000-122"));
+});
+
+Deno.test("core: сообщение переносит чек-ин на интервал вперёд", async () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const { store, deps, person } = await setup([{ content: "Хорошо" }]);
+  store.cfg = { demoMode: true, intervalMinutes: 3, liveIntervalMinutes: 10 };
+  await store.updatePerson(person.id, { next_checkin_at: "2026-12-10T12:01:00.000Z" });
+  await handleUserMessage(person.id, "сделала кусочек", "telegram", { ...deps, now: () => now });
+  assertEquals((await store.person(person.id)).next_checkin_at, "2026-12-10T12:10:00.000Z");
+});
+
+Deno.test("core: веб-приветствие предупреждает о личных данных, отчёт сохраняется в базу", async () => {
+  const store = new MemoryStore();
+  const llm = new MockLLM([{ content: "Цели?" }, { content: "Цели?" }]);
+  const deps = { store, llm, now: () => new Date() };
+  const web = await startPerson("web", "r-anna", { web_session: "s" }, deps);
+  assert(web.replies[0].endsWith(PRIVACY_NOTE));
+  const tg = await startPerson("telegram", "r-igor", { tg_chat_id: 5, tg_name: "Игорь" }, deps);
+  assert(!tg.replies[0].includes(PRIVACY_NOTE));
+  assertEquals(tg.person.tg_name, "Игорь");
+  assertEquals(store.reports.map((r) => r.id), ["r-anna", "r-igor"]);
 });

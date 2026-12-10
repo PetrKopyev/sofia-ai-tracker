@@ -49,9 +49,12 @@ Deno.test("tools: аргументы не JSON и не объект", async () =
   assertEquals(store.traces[0].args, { raw: "{plan_step_id:" });
 });
 
-Deno.test("tools: неизвестный инструмент", async () => {
+Deno.test("tools: неизвестный инструмент, в том числе свойства объекта", async () => {
   const { store, ctx } = await setup();
   await expectRejected(ctx, store, "delete_person", {}, "неизвестный инструмент");
+  await expectRejected(ctx, store, "toString", {}, "неизвестный инструмент");
+  ctx.calls = 0;
+  await expectRejected(ctx, store, "constructor", {}, "неизвестный инструмент");
 });
 
 Deno.test("tools: не больше 4 вызовов на сообщение", async () => {
@@ -144,7 +147,7 @@ Deno.test("tools: schedule_checkin — диапазон и тип", async () => 
 
 Deno.test("tools: schedule_checkin в демо-режиме ускоряет время", async () => {
   const { store, ctx } = await setup();
-  ctx.cfg = { demoMode: true, intervalMinutes: 3 };
+  ctx.cfg = { demoMode: true, intervalMinutes: 3, liveIntervalMinutes: 10 };
   await execute(ctx, call("schedule_checkin", { in_hours: 24 }));
   const p = await store.person(ctx.person.id);
   assertEquals(new Date(p.next_checkin_at!).getTime(), ctx.now.getTime() + 10 * 60_000);
@@ -183,4 +186,33 @@ Deno.test("tools: person_id из аргументов игнорируется",
   await execute(ctx, call("mark_step", { plan_step_id: "s1", status: "done", person_id: other.id }));
   assertEquals((await store.steps(other.id)).length, 0);
   assertEquals((await store.steps(ctx.person.id)).length, 1);
+});
+
+Deno.test("tools: set_goals живому человеку в демо-режиме — чек-ин через 10 минут", async () => {
+  const { store, ctx } = await setup("goals_proposed");
+  ctx.cfg = { demoMode: true, intervalMinutes: 3, liveIntervalMinutes: 10 };
+  await execute(ctx, call("set_goals", { goals: [{ title: "Резюме", plan_step_ids: ["s1"] }] }));
+  const p = await store.person(ctx.person.id);
+  assertEquals(new Date(p.next_checkin_at!).getTime(), ctx.now.getTime() + 10 * 60_000);
+});
+
+Deno.test("tools: mark_step до выбора целей отклоняется", async () => {
+  const { store, ctx } = await setup("goals_proposed");
+  await expectRejected(ctx, store, "mark_step", { plan_step_id: "s1", status: "done" }, "сначала выберите цели");
+  assertEquals(store.stepRows.length, 0);
+});
+
+Deno.test("tools: flag_curator при открытом алерте — тот же алерт, приоритет max, причины вместе", async () => {
+  const { store, ctx } = await setup();
+  const id = await store.addAlert(ctx.person.id, "молчит", 3, "черновик");
+  const out = JSON.parse(await execute(ctx, call("flag_curator", { reason: "злится", priority: 2 })));
+  assertEquals(out.result.alert_id, id);
+  assertEquals(store.alerts.map((a) => [a.priority, a.reason, a.draft]), [[3, "молчит; злится", "черновик"]]);
+});
+
+Deno.test("tools: черновик к кризисному алерту менять нельзя", async () => {
+  const { store, ctx } = await setup();
+  await store.addAlert(ctx.person.id, "Кризисное сообщение", 100, "кризисный черновик");
+  await expectRejected(ctx, store, "draft_curator_message", { text: "Привет!" }, "кризисному");
+  assertEquals(store.alerts[0].draft, "кризисный черновик");
 });

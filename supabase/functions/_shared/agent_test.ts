@@ -120,3 +120,24 @@ Deno.test("agent: разбор текстовых вызовов — повто�
   assertEquals(b.text, "Цели сохранены.");
   assertEquals(textToolCalls("Обычный ответ без вызовов."), { calls: [], text: "Обычный ответ без вызовов." });
 });
+
+Deno.test("agent: ответ латиницей не выбрасывается, остатки JSON вычищаются", () => {
+  assertEquals(textToolCalls("OK, see you!").text, "OK, see you!");
+  assertEquals(textToolCalls('Хорошо.\n{\n"in_hours": 24\n}\n[TOOL_CALL_END]').text, "Хорошо.");
+  assertEquals(textToolCalls("Первый абзац.\n\nВторой абзац.").text, "Первый абзац.\n\nВторой абзац.");
+});
+
+Deno.test("agent: вызов текстом в финальном ответе без tools — отклонён в trace", async () => {
+  const { store, ctx } = await setup();
+  const llm = new MockLLM([
+    markDone("s1"),
+    markDone("s2"),
+    markDone("s3"),
+    markDone("s4"),
+    { content: 'mark_step {"plan_step_id":"s5","status":"done"}\nГотово.' },
+  ]);
+  assertEquals(await runAgent(ctx, "всё сделала", llm), "Готово.");
+  const t = store.traces.at(-1)!;
+  assertEquals([t.tool, t.validation, t.reason], ["mark_step", "rejected", "вызов после лимита итераций"]);
+  assertEquals((await store.steps(ctx.person.id)).find((s) => s.plan_step_id === "s5"), undefined);
+});

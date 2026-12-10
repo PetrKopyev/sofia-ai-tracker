@@ -30,6 +30,11 @@
         <h2>Очередь</h2>
         <span class="hint">по риску и близости продления</span>
       </div>
+      <div class="filter" id="filter" role="group" aria-label="Кто в очереди">
+        <button type="button" class="pill active" data-filter="all">Все</button>
+        <button type="button" class="pill" data-filter="live">Живые</button>
+        <button type="button" class="pill" data-filter="demo">Демо</button>
+      </div>
       <ul class="rows" id="rows"></ul>
     </section>
     <section class="card" id="card" aria-label="Карточка">

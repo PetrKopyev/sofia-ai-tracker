@@ -1,4 +1,5 @@
-import { type Config, dayMs, hourMs, shift, type Store } from "./db.ts";
+import { CRISIS_PRIORITY, raiseAlert } from "./alerts.ts";
+import { cadence, type Config, dayMs, hourMs, shift, type Store } from "./db.ts";
 import type { ToolCall, ToolSpec } from "./llm.ts";
 import type { Person, Report, StepStatus } from "./types.ts";
 
@@ -153,7 +154,7 @@ const HANDLERS: Record<string, (ctx: ToolCtx, a: Args) => Promise<unknown>> = {
     await ctx.store.replaceGoals(ctx.person.id, goals);
     const patch = {
       onboarding: "active" as const,
-      next_checkin_at: shift(ctx.now, ctx.cfg.intervalMinutes * 60_000),
+      next_checkin_at: shift(ctx.now, cadence(ctx.cfg, ctx.person).minutes * 60_000),
     };
     await ctx.store.updatePerson(ctx.person.id, patch);
     Object.assign(ctx.person, patch);
@@ -161,6 +162,7 @@ const HANDLERS: Record<string, (ctx: ToolCtx, a: Args) => Promise<unknown>> = {
   },
 
   async mark_step(ctx, a) {
+    if (ctx.person.onboarding !== "active") fail("сначала выберите цели");
     const step = planStep(ctx, a.plan_step_id);
     const status = STATUSES.find((s) => s === a.status) ?? fail(`status: одно из ${STATUSES.join(", ")}`);
     const blocker = a.blocker === undefined || a.blocker === null ? null : str(a.blocker, "blocker", 300);
@@ -195,13 +197,14 @@ const HANDLERS: Record<string, (ctx: ToolCtx, a: Args) => Promise<unknown>> = {
       since,
     );
     if (recent > 0) fail(`куратора уже звали за последние ${FLAG_COOLDOWN_HOURS} часов`);
-    const alert_id = await ctx.store.addAlert(ctx.person.id, reason, priority, null);
+    const { id: alert_id } = await raiseAlert(ctx.store, ctx.person.id, reason, priority, null);
     return { alert_id };
   },
 
   async draft_curator_message(ctx, a) {
     const text = str(a.text, "text", 600);
     const alert = await ctx.store.latestNewAlert(ctx.person.id) ?? fail("нет открытого сигнала куратору");
+    if (alert.priority >= CRISIS_PRIORITY) fail("черновик к кризисному сигналу пишет куратор, менять его нельзя");
     await ctx.store.setAlertDraft(alert.id, text);
     return { alert_id: alert.id };
   },
@@ -235,7 +238,7 @@ export async function execute(ctx: ToolCtx, call: ToolCall): Promise<string> {
     ctx.calls++;
     args = parseArgs(call.arguments);
     if (ctx.calls > MAX_CALLS) fail(`не больше ${MAX_CALLS} вызовов инструментов на сообщение`);
-    const handler = HANDLERS[call.name] ?? fail(`неизвестный инструмент ${call.name}`);
+    const handler = Object.hasOwn(HANDLERS, call.name) ? HANDLERS[call.name] : fail(`неизвестный инструмент ${call.name}`);
     const result = await handler(ctx, args);
     await trace("ok", null, result);
     return JSON.stringify({ ok: true, result });

@@ -1,5 +1,6 @@
-import { type Deps, recomputeRisk } from "./core.ts";
-import { type Config, dayMs, reportById, shift, type Store } from "./db.ts";
+import { raiseAlert } from "./alerts.ts";
+import { type Deps, lockPerson, recomputeRisk } from "./core.ts";
+import { cadence, type Config, dayMs, reportById, shift, type Store } from "./db.ts";
 import {
   allDoneMessage,
   checkinQuestion,
@@ -12,7 +13,6 @@ import type { Checkin, Person, RiskFlag, Step } from "./types.ts";
 
 export const BATCH = 20;
 const SUMMARY_DAYS = 3;
-export const MAX_UNANSWERED = 3;
 const PERIOD_DAYS = 30;
 const RANK: Record<RiskFlag, number> = { none: 0, yellow: 1, red: 2 };
 
@@ -32,8 +32,9 @@ export function summaryDue(renewalAt: string, now: Date, cfg: Config, last: Chec
 
 export async function claimDue(store: Store, now: Date, cfg: Config): Promise<Person[]> {
   const due = await store.dueCheckins(now.toISOString(), BATCH);
-  const next = shift(now, cfg.intervalMinutes * 60_000);
-  const claimed = await Promise.all(due.map((p) => store.claimCheckin(p.id, p.next_checkin_at!, next)));
+  const claimed = await Promise.all(
+    due.map((p) => store.claimCheckin(p.id, p.next_checkin_at!, shift(now, cadence(cfg, p).minutes * 60_000))),
+  );
   return claimed.filter((p) => p !== null);
 }
 
@@ -66,7 +67,20 @@ async function say(store: Store, send: Send, person: Person, text: string, now: 
   await store.updatePerson(person.id, { last_bot_msg_at: now.toISOString() });
 }
 
-export async function checkinPerson(person: Person, deps: Deps, send: Send): Promise<CheckinResult> {
+export async function checkinPerson(person: Person, deps: Deps, send: Send): Promise<CheckinResult | null> {
+  const locked = await lockPerson(deps.store, person.id);
+  if (!locked) {
+    await deps.store.claimCheckin(person.id, person.next_checkin_at!, deps.now().toISOString());
+    return null;
+  }
+  try {
+    return await checkinLocked(person, deps, send);
+  } finally {
+    await deps.store.unlockPerson(person.id, locked);
+  }
+}
+
+async function checkinLocked(person: Person, deps: Deps, send: Send): Promise<CheckinResult> {
   const { store } = deps;
   const now = deps.now();
   const cfg = await store.config();
@@ -85,13 +99,8 @@ export async function checkinPerson(person: Person, deps: Deps, send: Send): Pro
   if (RANK[risk.flag] > RANK[prevFlag]) {
     const priority = risk.flag === "red" ? 3 : 2;
     const open = await store.latestNewAlert(person.id);
-    if (!open || open.priority < priority) {
-      const draft = await writeDraft(deps, person, step, cfg, now);
-      const reason = risk.reasons.join("; ");
-      if (open) await store.updateAlert(open.id, { reason, priority, draft });
-      else await store.addAlert(person.id, reason, priority, draft);
-      alert = true;
-    }
+    const draft = !open || priority >= open.priority ? await writeDraft(deps, person, step, cfg, now) : null;
+    alert = (await raiseAlert(store, person.id, risk.reasons.join("; "), priority, draft)).created;
   }
 
   let summary = false;
@@ -102,7 +111,7 @@ export async function checkinPerson(person: Person, deps: Deps, send: Send): Pro
     summary = true;
   }
 
-  if (person.unanswered_checkins >= MAX_UNANSWERED) {
+  if (person.unanswered_checkins >= cadence(cfg, person).maxUnanswered) {
     await store.updatePerson(person.id, { next_checkin_at: null });
     return { alert, summary };
   }

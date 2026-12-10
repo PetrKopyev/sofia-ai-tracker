@@ -1,11 +1,16 @@
 export type Button = { text: string; data: string };
 
 async function call(method: string, body: Record<string, unknown>): Promise<void> {
-  const res = await fetch(`https://api.telegram.org/bot${Deno.env.get("TELEGRAM_BOT_TOKEN")}/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`https://api.telegram.org/bot${Deno.env.get("TELEGRAM_BOT_TOKEN")}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error(`Telegram ${method}: сетевая ошибка`);
+  }
   if (!res.ok) throw new Error(`Telegram ${method}: ${res.status} ${(await res.json()).description}`);
 }
 

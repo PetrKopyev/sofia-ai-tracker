@@ -1,7 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { computeRisk, queuePriority, type RiskInput } from "./risk.ts";
 
-const now = new Date("2026-12-10T10:00:00Z");
 const base: RiskInput = {
   unanswered_checkins: 0,
   hours_since_user_msg: 1,
@@ -11,10 +10,10 @@ const base: RiskInput = {
   negative_flags_7d: 0,
   crisis: false,
 };
-const risk = (o: Partial<RiskInput>) => computeRisk({ ...base, ...o }, now);
+const risk = (o: Partial<RiskInput>) => computeRisk({ ...base, ...o });
 
 Deno.test("без факторов риска нет", () => {
-  assertEquals(risk({}), { score: 0, flag: "none", reasons: [] });
+  assertEquals(risk({}), { score: 0, flag: "none", reasons: [], positives: [] });
 });
 
 Deno.test("кризис: 100 и red", () => {
@@ -73,6 +72,13 @@ Deno.test("потолок 100", () => {
 
 Deno.test("причины перечислены", () => {
   assertEquals(risk({ unanswered_checkins: 2, stuck_steps: 1 }).reasons.length, 2);
+});
+
+Deno.test("прогресс — в positives, не в причинах риска", () => {
+  const r = risk({ done_steps: 3, unanswered_checkins: 1 });
+  assertEquals(r.reasons, ["Неотвеченных чек-инов: 1"]);
+  assertEquals(r.positives, ["Больше половины плана выполнено"]);
+  assertEquals(risk({ crisis: true, done_steps: 4 }).positives, ["Больше половины плана выполнено"]);
 });
 
 Deno.test("приоритет очереди: 0 и 1 день берутся как 1", () => {

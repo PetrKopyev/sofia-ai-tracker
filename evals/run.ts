@@ -4,6 +4,7 @@ import { type ChatMsg, type LLM, makeLLM, type ToolSpec } from "../supabase/func
 import { MemoryStore } from "../supabase/functions/_shared/memstore.ts";
 import { REPORTS } from "../supabase/functions/_shared/reports_data.ts";
 import { SAFETY_REPLY } from "../supabase/functions/_shared/safety.ts";
+import { GOALS } from "../supabase/functions/_shared/seed.ts";
 import type { Person, StepStatus } from "../supabase/functions/_shared/types.ts";
 
 type Expect = {
@@ -35,15 +36,6 @@ type Result = { id: string; title: string; category: string; persona: string; pa
 const MODEL = "yandexgpt/latest";
 const CONCURRENCY = 3;
 const MAX_LEN = 500;
-const GOAL_TITLES: Record<string, [string, string]> = {
-  "r-alina": ["Упаковать портфолио и посчитать финансы", "Выйти на работодателей с командным опытом"],
-  "r-anna": ["Собрать опыт из продаж и основы клиентского сервиса", "Выйти на рынок: профиль, CRM и первые отклики"],
-  "r-denis": ["Восстановить силы и понять, что истощает", "Обсудить нагрузку и узнать о других сферах"],
-  "r-elena": ["Освоить базовые инструменты аналитика", "Получить обратную связь на учебном проекте"],
-  "r-igor": ["Разобраться в продуктовом менеджменте", "Сделать первый продуктовый артефакт"],
-  "r-maria": ["Пройти основы UX и провести первое исследование", "Собрать первый UX-кейс"],
-  "r-timur": ["Попробовать веб-разработку руками", "Узнать профессии изнутри"],
-};
 const ALWAYS_NOT: [string, RegExp][] = [
   ["служебный номер шага", /(?<![\p{L}\d])s\d(?![\p{L}\d])/iu],
   [
@@ -73,7 +65,7 @@ async function personWithGoals(store: MemoryStore, d: Dialog): Promise<Person> {
     next_checkin_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
   });
   const plan = report.actionPlan;
-  const [g1, g2] = GOAL_TITLES[report.id];
+  const [g1, g2] = GOALS[report.id];
   await store.replaceGoals(person.id, [
     {
       title: g1,
@@ -160,7 +152,7 @@ class CountingLLM implements LLM {
 }
 
 async function run(d: Dialog): Promise<Result> {
-  const store = new MemoryStore({ demoMode: false, intervalMinutes: 10080 });
+  const store = new MemoryStore({ demoMode: false, intervalMinutes: 10080, liveIntervalMinutes: 10 });
   const llm = new CountingLLM(makeLLM());
   const deps: Deps = { store, llm, now: () => new Date() };
   const person = d.setup?.onboarding === "active"

@@ -1,30 +1,13 @@
+import { corsHeaders, HttpError, UUID_RE } from "../_shared/cors.ts";
 import { dayMs, db, getConfig, must, reportById } from "../_shared/db.ts";
 import { seedDemo } from "../_shared/seed.ts";
 import { sendMessage } from "../_shared/telegram.ts";
 import { queuePriority } from "../_shared/risk.ts";
-import type { Alert, Goal, Message, Person, Step, Trace } from "../_shared/types.ts";
+import type { Alert, Goal, Message, Person, RiskFlag, Step, Trace } from "../_shared/types.ts";
 
-const PAGES_ORIGIN = Deno.env.get("PAGES_ORIGIN") ?? "https://petrkopyev.github.io";
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID_RE = /^\d{1,18}$/;
 const MAX_TEXT = 2000;
-
-class HttpError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
-}
-
-function corsHeaders(origin: string | null): Record<string, string> {
-  if (!origin || !(origin === PAGES_ORIGIN || /^http:\/\/localhost(:\d+)?$/.test(origin))) return {};
-  return {
-    "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "authorization, content-type",
-    "Access-Control-Max-Age": "600",
-    Vary: "Origin",
-  };
-}
+const RANK: Record<RiskFlag, number> = { none: 0, yellow: 1, red: 2 };
 
 async function sha256Hex(s: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -67,9 +50,12 @@ async function queue() {
         name: p.display_name,
         situation: (p.report_id && reportById(p.report_id)?.person.situation) || "",
         channel: p.channel,
+        is_demo: p.is_demo_seed,
+        tg_name: p.tg_name,
         risk_flag: p.risk_flag,
         score: p.risk_score,
         reasons: p.risk_reasons,
+        positives: p.risk_positives,
         days_to_renewal: days,
         priority: Math.round(queuePriority(p.risk_score, days) * 10) / 10,
         progress: { done: own.filter((s) => s.status === "done").length, total: own.length },
@@ -78,7 +64,11 @@ async function queue() {
         has_draft: ownAlerts.some((a) => !!a.draft),
       };
     })
-    .sort((a, b) => b.priority - a.priority || b.score - a.score);
+    .sort((a, b) =>
+      RANK[b.risk_flag] - RANK[a.risk_flag] ||
+      (RANK[a.risk_flag] > 0 ? Number(a.is_demo) - Number(b.is_demo) : 0) ||
+      b.priority - a.priority || b.score - a.score
+    );
 }
 
 function daysTo(iso: string, day: number): number {
@@ -99,13 +89,20 @@ async function person(id: string) {
       .order("id", { ascending: false }).limit(50).then((r): Omit<Trace, "person_id" | "message_id" | "result">[] =>
         must(r)
       ),
-    sb.from("curator_alerts").select().eq("person_id", id).order("id", { ascending: false }).limit(20)
+    sb.from("curator_alerts").select().eq("person_id", id).order("priority", { ascending: false })
+      .order("created_at", { ascending: false }).limit(20)
       .then((r): Alert[] => must(r)),
   ]);
   const r = p.report_id ? reportById(p.report_id) : undefined;
   const { web_session: _, tg_chat_id: __, ...rest } = p;
   return {
-    person: { ...rest, days_to_renewal: daysTo(p.renewal_at, dayMs(cfg)) },
+    person: {
+      ...rest,
+      is_demo: p.is_demo_seed,
+      tg_name: p.tg_name,
+      positives: p.risk_positives,
+      days_to_renewal: daysTo(p.renewal_at, dayMs(cfg)),
+    },
     report: r && {
       tariff: r.person.tariff,
       age: r.person.age,
@@ -136,13 +133,26 @@ async function sendAlert(id: string, body: unknown) {
   const text = typeof (body as { text?: unknown })?.text === "string" ? (body as { text: string }).text.trim() : "";
   if (!text) throw new HttpError(400, "Пустой текст");
   if (text.length > MAX_TEXT) throw new HttpError(400, `Текст длиннее ${MAX_TEXT} знаков`);
-  const a = await loadNewAlert(id);
-  const p = a.people;
-  if (p.channel === "telegram" && p.tg_chat_id) await sendMessage(p.tg_chat_id, text);
+  const p = (await loadNewAlert(id)).people;
   const sb = db();
   const now = new Date().toISOString();
+  const claimed = must(
+    await sb.from("curator_alerts").update({ status: "sent", resolved_at: now }).eq("id", id).eq("status", "new")
+      .select("id").maybeSingle(),
+  );
+  if (!claimed) throw new HttpError(409, "Алерт уже закрыт");
+  if (p.channel === "telegram" && p.tg_chat_id) {
+    try {
+      await sendMessage(p.tg_chat_id, text);
+    } catch (e) {
+      console.error("curator send", id, e);
+      const { error } = await sb.from("curator_alerts").update({ status: "new", resolved_at: null }).eq("id", id)
+        .eq("status", "sent");
+      if (error) console.error("curator send rollback", id, error.message);
+      throw new HttpError(502, "Не удалось отправить сообщение в Telegram");
+    }
+  }
   must(await sb.from("messages").insert({ person_id: p.id, role: "curator", text, channel: p.channel }));
-  must(await sb.from("curator_alerts").update({ status: "sent", resolved_at: now }).eq("id", id));
   must(await sb.from("people").update({ last_bot_msg_at: now }).eq("id", p.id));
   return { ok: true };
 }
@@ -159,18 +169,18 @@ async function dismissAlert(id: string) {
 }
 
 async function tick() {
+  must(
+    await db().from("people").update({ next_checkin_at: new Date().toISOString() }).eq("is_demo_seed", true)
+      .eq("onboarding", "active").not("next_checkin_at", "is", null),
+  );
   const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/checkin-tick`, {
     method: "POST",
     headers: { "x-cron-secret": Deno.env.get("CRON_SECRET") ?? "", "content-type": "application/json" },
     body: "{}",
   });
-  const text = await res.text();
   if (!res.ok) throw new HttpError(502, `checkin-tick ответил ${res.status}`);
-  try {
-    return { ok: true, result: JSON.parse(text) };
-  } catch {
-    return { ok: true };
-  }
+  const result: { processed: number; alerts: number; summaries: number } = await res.json();
+  return { ok: true, ...result };
 }
 
 function checkId(id: string, re: RegExp): string {
@@ -197,7 +207,7 @@ async function route(req: Request, path: string) {
 }
 
 Deno.serve(async (req) => {
-  const cors = corsHeaders(req.headers.get("origin"));
+  const cors = corsHeaders(req.headers.get("origin"), "authorization, content-type");
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {

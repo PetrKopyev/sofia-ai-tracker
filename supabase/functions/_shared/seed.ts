@@ -1,16 +1,17 @@
 import { recomputeRisk } from "./core.ts";
-import { type DB, dayMs, getConfig, must, shift, SupabaseStore } from "./db.ts";
+import { type DB, dayMs, getConfig, must, shift, SupabaseStore, upsertReports } from "./db.ts";
 import { curatorDraft } from "./prompts.ts";
 import { REPORTS } from "./reports_data.ts";
 import type { Report, StepStatus } from "./types.ts";
 
-const GOALS: Record<string, [string, string]> = {
+export const GOALS: Record<string, [string, string]> = {
   "r-alina": ["Упаковать портфолио и посчитать финансы", "Выйти на работодателей с командным опытом"],
   "r-anna": ["Собрать опыт из продаж и основы клиентского сервиса", "Выйти на рынок: профиль, CRM и первые отклики"],
   "r-denis": ["Восстановить силы и понять, что истощает", "Обсудить нагрузку и узнать о других сферах"],
   "r-elena": ["Освоить базовые инструменты аналитика", "Получить обратную связь на учебном проекте"],
   "r-igor": ["Разобраться в продуктовом менеджменте", "Сделать первый продуктовый артефакт"],
   "r-maria": ["Пройти основы UX и провести первое исследование", "Собрать первый UX-кейс"],
+  "r-timur": ["Попробовать веб-разработку руками", "Узнать профессии изнутри"],
 };
 const FEMALE = new Set(["Анна", "Алина", "Елена", "Мария"]);
 
@@ -223,7 +224,7 @@ export async function seedDemo(sb: DB): Promise<void> {
   const cfg = await getConfig(sb);
   const now = new Date();
   must(await sb.from("people").delete().eq("is_demo_seed", true));
-  must(await sb.from("reports").upsert(REPORTS.map((r) => ({ id: r.id, data: r }))));
+  await upsertReports(sb, REPORTS);
   const seeded = REPORTS.filter((r) => r.behavior !== "new");
   const actives = seeded.filter((r) => r.behavior === "active");
   const checkinMinutes = spread(seeded.length, 1, 5);

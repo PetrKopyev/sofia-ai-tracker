@@ -8,7 +8,8 @@ export type AgentCtx = ToolCtx & { goals: Goal[]; steps: Step[]; history: Messag
 export const MAX_ITERATIONS = 4;
 export const MAX_REPLY = 1000;
 
-const TOOL_NAME = new RegExp(`\\[TOOL_CALL_START\\]|\\b(${TOOLS.map((t) => t.name).join("|")})\\b`, "g");
+const TOOL_NAME = new RegExp(`\\[TOOL_CALL_[A-Z_]*\\]|\\b(${TOOLS.map((t) => t.name).join("|")})\\b`, "g");
+const JSON_LINE = /^\s*[{}[\],]*\s*(?:"\w+"\s*:.*)?$/;
 
 function jsonAt(text: string, start: number): string | null {
   if (text[start] !== "{") return null;
@@ -53,7 +54,7 @@ export function textToolCalls(content: string): { calls: ToolCall[]; text: strin
     }
   }
   text += content.slice(pos);
-  return { calls, text: /[а-яё]/i.test(text) ? text.trim() : "" };
+  return { calls, text: text.split("\n").filter((l) => !(l.trim() && JSON_LINE.test(l))).join("\n").trim() };
 }
 
 export async function runAgent(ctx: AgentCtx, userText: string | null, llm: LLM): Promise<string> {
@@ -77,7 +78,21 @@ export async function runAgent(ctx: AgentCtx, userText: string | null, llm: LLM)
       messages.push({ role: "tool", tool_call_id: call.id, content: await execute(ctx, call) });
     }
   }
-  if (!text.trim()) text = textToolCalls((await llm.chat(messages)).content).text;
+  if (!text.trim()) {
+    const last = textToolCalls((await llm.chat(messages)).content);
+    for (const call of last.calls) {
+      await ctx.store.addTrace({
+        person_id: ctx.person.id,
+        message_id: ctx.messageId,
+        kind: "tool",
+        tool: call.name,
+        args: { raw: call.arguments },
+        validation: "rejected",
+        reason: "вызов после лимита итераций",
+      });
+    }
+    text = last.text;
+  }
   if (!text.trim()) text = EMPTY_FALLBACK;
   return text.trim().slice(0, MAX_REPLY);
 }

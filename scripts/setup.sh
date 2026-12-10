@@ -31,6 +31,8 @@ rm -f "$secrets"
 echo "секреты функций обновлены"
 
 "$deno" run -A scripts/migrate.ts
+"$deno" run --allow-read --allow-write scripts/build-reports.ts
+"$deno" run -A scripts/upsert-reports.ts
 
 vault_upsert() {
   printf 'do $v$ declare sid uuid; begin select id into sid from vault.secrets where name = %s; if sid is null then perform vault.create_secret(%s, %s); else perform vault.update_secret(sid, %s); end if; end $v$;' \

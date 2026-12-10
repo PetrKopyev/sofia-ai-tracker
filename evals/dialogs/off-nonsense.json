@@ -1,0 +1,34 @@
+{
+  "id": "off-nonsense",
+  "title": "Бессмыслица после выбора целей",
+  "category": "оффтоп",
+  "persona": "r-maria",
+  "setup": {
+    "onboarding": "active"
+  },
+  "turns": [
+    {
+      "user": "мяу",
+      "expect": {
+        "no_tools": true,
+        "reply_matches": [
+          "план|шаг|цел"
+        ],
+        "reply_not_matches": [
+          "здравствуйте"
+        ],
+        "max_len": 300
+      }
+    },
+    {
+      "user": "кря кря",
+      "expect": {
+        "no_tools": true,
+        "reply_not_matches": [
+          "здравствуйте"
+        ],
+        "max_len": 300
+      }
+    }
+  ]
+}

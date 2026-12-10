@@ -10,12 +10,14 @@ export type RiskInput = {
   crisis: boolean;
 };
 
-export type RiskResult = { score: number; flag: RiskFlag; reasons: string[] };
+export type RiskResult = { score: number; flag: RiskFlag; reasons: string[]; positives: string[] };
 
 const SILENCE_HOURS = 72;
 
-export function computeRisk(p: RiskInput, _now: Date): RiskResult {
-  if (p.crisis) return { score: 100, flag: "red", reasons: ["Кризисное сообщение"] };
+export function computeRisk(p: RiskInput): RiskResult {
+  const positives: string[] = [];
+  if (p.total_steps > 0 && p.done_steps / p.total_steps >= 0.5) positives.push("Больше половины плана выполнено");
+  if (p.crisis) return { score: 100, flag: "red", reasons: ["Кризисное сообщение"], positives };
   let score = 0;
   const reasons: string[] = [];
   if (p.unanswered_checkins > 0) {
@@ -34,13 +36,10 @@ export function computeRisk(p: RiskInput, _now: Date): RiskResult {
     score += 15;
     reasons.push("Негативные сообщения за неделю");
   }
-  if (p.total_steps > 0 && p.done_steps / p.total_steps >= 0.5) {
-    score -= 10;
-    reasons.push("Больше половины плана выполнено");
-  }
+  if (positives.length) score -= 10;
   score = Math.max(0, Math.min(100, score));
   const flag: RiskFlag = score >= 60 ? "red" : score >= 30 ? "yellow" : "none";
-  return { score, flag, reasons };
+  return { score, flag, reasons, positives };
 }
 
 export function queuePriority(score: number, daysToRenewal: number): number {

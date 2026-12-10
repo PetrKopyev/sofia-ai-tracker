@@ -6,7 +6,7 @@ import { MemoryStore } from "./memstore.ts";
 import { checkinQuestion, curatorDraft, renewalSummary } from "./prompts.ts";
 import type { Checkin, Person, Step, StepStatus } from "./types.ts";
 
-const cfg = { demoMode: false, intervalMinutes: 10080 };
+const cfg = { demoMode: false, intervalMinutes: 10080, liveIntervalMinutes: 10 };
 const DAY = 24 * 3_600_000;
 const NOW = new Date("2026-12-10T12:00:00Z");
 const at = (days: number) => new Date(NOW.getTime() + days * DAY).toISOString();
@@ -124,7 +124,7 @@ Deno.test("checkin: ошибка LLM — шаблон черновика; отк
   await store.addCheckin(person.id, "weekly");
   const old = await store.addAlert(person.id, "старое", 2, "старый черновик");
   const res = await checkinPerson(await store.person(person.id), deps, send);
-  assertEquals(res.alert, true);
+  assertEquals(res?.alert, false);
   assertEquals(store.alerts.length, 1);
   assertEquals(store.alerts[0].id, old);
   assertEquals([store.alerts[0].priority, store.alerts[0].draft], [3, curatorDraft("Анна")]);
@@ -145,14 +145,14 @@ Deno.test("checkin: без роста флага алерта нет, отвеч
 Deno.test("checkin: все шаги сделаны — поздравление и шаги плана вне целей; итоги перед продлением", async () => {
   const { store, deps, person, sent, send } = await setup(["done", "done"], { renewal_at: at(2) });
   const res = await checkinPerson(await store.person(person.id), deps, send);
-  assertEquals(res.summary, true);
+  assertEquals(res?.summary, true);
   assertEquals(sent.length, 2);
   assertStringIncludes(sent[0], "Итоги месяца: сделано 2 шага из 2.");
   assertStringIncludes(sent[1], "поздравляю");
   assertStringIncludes(sent[1], "Выберите следующий шаг из плана");
   assertEquals(store.checkins.map((c) => c.kind), ["renewal_summary", "weekly"]);
   const again = await checkinPerson(await store.person(person.id), deps, send);
-  assertEquals(again.summary, false);
+  assertEquals(again?.summary, false);
 });
 
 Deno.test("checkin: после трёх неотвеченных вопросов не пишет, но алерт ставит", async () => {
@@ -162,10 +162,65 @@ Deno.test("checkin: после трёх неотвеченных вопросо�
   }, [{ content: "Анна, как вы?" }]);
   await store.addCheckin(person.id, "weekly");
   const res = await checkinPerson(await store.person(person.id), deps, send);
-  assertEquals(res.alert, true);
+  assertEquals(res?.alert, true);
   assertEquals(sent, []);
   const p = await store.person(person.id);
   assertEquals([p.unanswered_checkins, p.next_checkin_at, p.risk_flag], [3, null, "red"]);
   assertEquals(store.checkins.length, 1);
   assertEquals(await claimDue(store, NOW, cfg), []);
+});
+
+Deno.test("checkin: в демо-режиме живой человек — интервал 10 минут и не больше двух вопросов без ответа", async () => {
+  const demo = { demoMode: true, intervalMinutes: 3, liveIntervalMinutes: 10 };
+  const { store, deps, person, sent, send } = await setup(["todo"], {}, [{ content: "Анна, как вы?" }]);
+  store.cfg = demo;
+  const { id: _, ...base } = person;
+  const seeded = await store.createPerson({ ...base, display_name: "Демо", is_demo_seed: true });
+  await claimDue(store, NOW, demo);
+  assertEquals((await store.person(person.id)).next_checkin_at, new Date(NOW.getTime() + 10 * 60_000).toISOString());
+  assertEquals((await store.person(seeded.id)).next_checkin_at, new Date(NOW.getTime() + 3 * 60_000).toISOString());
+
+  await checkinPerson(await store.person(person.id), deps, send);
+  await checkinPerson(await store.person(person.id), deps, send);
+  assertEquals(sent.length, 2);
+  await checkinPerson(await store.person(person.id), deps, send);
+  assertEquals(sent.length, 2);
+  const p = await store.person(person.id);
+  assertEquals([p.unanswered_checkins, p.next_checkin_at], [2, null]);
+});
+
+Deno.test("checkin: открытый алерт выше по приоритету — причины объединяются, черновик не меняется", async () => {
+  const { store, llm, deps, person, send } = await setup(["todo"], {
+    unanswered_checkins: 1,
+    last_user_msg_at: at(-5),
+  });
+  await store.addCheckin(person.id, "weekly");
+  await store.addAlert(person.id, "Кризисное сообщение", 100, "кризисный черновик");
+  const res = await checkinPerson(await store.person(person.id), deps, send);
+  assertEquals(res?.alert, false);
+  assertEquals(store.alerts.length, 1);
+  assertEquals([store.alerts[0].priority, store.alerts[0].draft], [100, "кризисный черновик"]);
+  assertStringIncludes(store.alerts[0].reason, "Кризисное сообщение; Неотвеченных чек-инов: 2");
+  assertEquals(llm.requests.length, 0);
+});
+
+Deno.test("checkin: ответ отмечает все неотвеченные чек-ины", async () => {
+  const { store, person } = await setup(["todo"]);
+  await store.addCheckin(person.id, "weekly");
+  await store.addCheckin(person.id, "weekly");
+  await store.markCheckinReplied(person.id, at(0));
+  assertEquals(store.checkins.map((c) => c.replied_at), [at(0), at(0)]);
+});
+
+Deno.test("checkin: человек занят разговором — чек-ин пропускается до следующего тика", async () => {
+  const { store, deps, person, sent, send } = await setup(["todo"]);
+  const [claimed] = await claimDue(store, NOW, cfg);
+  await store.updatePerson(person.id, { busy_until: new Date(Date.now() + 60_000).toISOString() });
+  assertEquals(await checkinPerson(claimed, deps, send), null);
+  assertEquals(sent, []);
+  assertEquals((await store.person(person.id)).next_checkin_at, NOW.toISOString());
+  await store.updatePerson(person.id, { busy_until: null });
+  assert(await checkinPerson(await store.person(person.id), deps, send));
+  assertEquals(sent.length, 1);
+  assertEquals((await store.person(person.id)).busy_until, null);
 });
