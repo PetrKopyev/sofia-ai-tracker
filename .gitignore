@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+node_modules/
+bot-token.txt
+supabase-token.txt
+.tasks/
+.DS_Store
+supabase/.temp/
