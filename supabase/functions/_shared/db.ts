@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { REPORTS } from "./reports_data.ts";
-import type { Alert, Channel, Goal, Message, Person, Report, Step, StepStatus, Trace } from "./types.ts";
+import type { Alert, Channel, Checkin, Goal, Message, Person, Report, Step, StepStatus, Trace } from "./types.ts";
 
 export type DB = SupabaseClient;
 export type Config = { demoMode: boolean; intervalMinutes: number };
@@ -58,7 +58,12 @@ export interface Store {
   addAlert(personId: string, reason: string, priority: number, draft: string | null): Promise<number>;
   latestNewAlert(personId: string): Promise<Alert | null>;
   setAlertDraft(id: number, draft: string): Promise<void>;
+  updateAlert(id: number, patch: Partial<Pick<Alert, "reason" | "priority" | "draft">>): Promise<void>;
   markCheckinReplied(personId: string, at: string): Promise<void>;
+  dueCheckins(now: string, limit: number): Promise<Pick<Person, "id" | "next_checkin_at">[]>;
+  claimCheckin(id: string, expected: string, next: string): Promise<Person | null>;
+  lastCheckin(personId: string, kind: Checkin["kind"]): Promise<Checkin | null>;
+  addCheckin(personId: string, kind: Checkin["kind"]): Promise<void>;
 }
 
 export class SupabaseStore implements Store {
@@ -166,5 +171,34 @@ export class SupabaseStore implements Store {
         .order("id", { ascending: false }).limit(1).maybeSingle(),
     );
     if (last) must(await this.sb.from("checkins").update({ replied_at: at }).eq("id", last.id));
+  }
+
+  async updateAlert(id: number, patch: Partial<Pick<Alert, "reason" | "priority" | "draft">>) {
+    must(await this.sb.from("curator_alerts").update(patch).eq("id", id));
+  }
+
+  async dueCheckins(now: string, limit: number): Promise<Pick<Person, "id" | "next_checkin_at">[]> {
+    return must(
+      await this.sb.from("people").select("id, next_checkin_at").eq("onboarding", "active").lte("next_checkin_at", now)
+        .order("next_checkin_at").limit(limit),
+    );
+  }
+
+  async claimCheckin(id: string, expected: string, next: string): Promise<Person | null> {
+    return must(
+      await this.sb.from("people").update({ next_checkin_at: next }).eq("id", id).eq("next_checkin_at", expected)
+        .select().maybeSingle(),
+    );
+  }
+
+  async lastCheckin(personId: string, kind: Checkin["kind"]): Promise<Checkin | null> {
+    return must(
+      await this.sb.from("checkins").select().eq("person_id", personId).eq("kind", kind)
+        .order("id", { ascending: false }).limit(1).maybeSingle(),
+    );
+  }
+
+  async addCheckin(personId: string, kind: Checkin["kind"]) {
+    must(await this.sb.from("checkins").insert({ person_id: personId, kind }));
   }
 }

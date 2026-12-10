@@ -90,3 +90,11 @@ export type Trace = {
   result: unknown;
   created_at: string;
 };
+
+export type Checkin = {
+  id: number;
+  person_id: string;
+  kind: "weekly" | "renewal_summary";
+  sent_at: string;
+  replied_at: string | null;
+};

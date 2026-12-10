@@ -121,7 +121,7 @@ function spread(n: number, from: number, to: number): number[] {
   return Array.from({ length: n }, (_, i) => n === 1 ? to : from + (to - from) * i / (n - 1));
 }
 
-async function seedPerson(sb: DB, r: Report, activeIndex: number, day: number, now: Date) {
+async function seedPerson(sb: DB, r: Report, activeIndex: number, day: number, now: Date, checkinAt: string) {
   const sc = scenario(r, activeIndex);
   const at = (daysAgo: number) => shift(now, -daysAgo * day);
   const startAgo = 30 - r.renewalInDays;
@@ -133,7 +133,7 @@ async function seedPerson(sb: DB, r: Report, activeIndex: number, day: number, n
       web_session: null,
       onboarding: "active",
       renewal_at: at(-r.renewalInDays),
-      next_checkin_at: at(-1),
+      next_checkin_at: checkinAt,
       last_user_msg_at: at(sc.lastUserDaysAgo),
       last_bot_msg_at: at(0.2),
       unanswered_checkins: sc.unanswered,
@@ -226,5 +226,8 @@ export async function seedDemo(sb: DB): Promise<void> {
   must(await sb.from("reports").upsert(REPORTS.map((r) => ({ id: r.id, data: r }))));
   const seeded = REPORTS.filter((r) => r.behavior !== "new");
   const actives = seeded.filter((r) => r.behavior === "active");
-  await Promise.all(seeded.map((r) => seedPerson(sb, r, actives.indexOf(r), dayMs(cfg), now)));
+  const checkinMinutes = spread(seeded.length, 1, 5);
+  await Promise.all(
+    seeded.map((r, i) => seedPerson(sb, r, actives.indexOf(r), dayMs(cfg), now, shift(now, checkinMinutes[i] * 60_000))),
+  );
 }

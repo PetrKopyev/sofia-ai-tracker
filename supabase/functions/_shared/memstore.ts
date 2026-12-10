@@ -1,5 +1,5 @@
 import type { Config, GoalInput, NewPerson, NewTrace, StepInput, Store, TraceFilter } from "./db.ts";
-import type { Alert, Channel, Goal, Message, Person, Step, Trace } from "./types.ts";
+import type { Alert, Channel, Checkin, Goal, Message, Person, Step, Trace } from "./types.ts";
 
 export class MemoryStore implements Store {
   people: Person[] = [];
@@ -8,7 +8,7 @@ export class MemoryStore implements Store {
   messages: Message[] = [];
   traces: Trace[] = [];
   alerts: Alert[] = [];
-  checkins: { person_id: string; replied_at: string | null }[] = [];
+  checkins: Checkin[] = [];
   private seq = 0;
 
   constructor(public cfg: Config = { demoMode: false, intervalMinutes: 10080 }) {}
@@ -152,6 +152,34 @@ export class MemoryStore implements Store {
   markCheckinReplied(personId: string, at: string) {
     const last = this.checkins.filter((c) => c.person_id === personId && !c.replied_at).at(-1);
     if (last) last.replied_at = at;
+    return Promise.resolve();
+  }
+
+  updateAlert(id: number, patch: Partial<Pick<Alert, "reason" | "priority" | "draft">>) {
+    Object.assign(this.alerts.find((a) => a.id === id)!, patch);
+    return Promise.resolve();
+  }
+
+  dueCheckins(now: string, limit: number) {
+    return Promise.resolve(
+      this.people.filter((p) => p.onboarding === "active" && p.next_checkin_at && p.next_checkin_at <= now)
+        .sort((a, b) => a.next_checkin_at!.localeCompare(b.next_checkin_at!)).slice(0, limit)
+        .map((p) => ({ id: p.id, next_checkin_at: p.next_checkin_at })),
+    );
+  }
+
+  claimCheckin(id: string, expected: string, next: string) {
+    const p = this.people.find((p) => p.id === id && p.next_checkin_at === expected);
+    if (p) p.next_checkin_at = next;
+    return Promise.resolve(p ? { ...p } : null);
+  }
+
+  lastCheckin(personId: string, kind: Checkin["kind"]) {
+    return Promise.resolve(this.checkins.filter((c) => c.person_id === personId && c.kind === kind).at(-1) ?? null);
+  }
+
+  addCheckin(personId: string, kind: Checkin["kind"]) {
+    this.checkins.push({ id: ++this.seq, person_id: personId, kind, sent_at: this.now(), replied_at: null });
     return Promise.resolve();
   }
 }

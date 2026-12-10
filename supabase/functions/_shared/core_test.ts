@@ -18,7 +18,7 @@ async function setup(queue: MockReply[] = []) {
     renewal_at: new Date().toISOString(),
     unanswered_checkins: 2,
   });
-  store.checkins.push({ person_id: person.id, replied_at: null });
+  await store.addCheckin(person.id, "weekly");
   return { store, llm, deps, person };
 }
 
