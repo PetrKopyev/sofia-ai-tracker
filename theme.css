@@ -154,6 +154,15 @@ select {
   background-repeat: no-repeat; background-position: right 16px center;
 }
 
+/* тонкие полосы прокрутки */
+:root { --thumb: rgba(148, 163, 184, .38); --thumb-hover: rgba(148, 163, 184, .6); }
+:root[data-theme="light"] { --thumb: rgba(15, 23, 42, .22); --thumb-hover: rgba(15, 23, 42, .38); }
+.messages, .rows, .chat, .trace-wrap, .card { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; }
+:is(.messages, .rows, .chat, .trace-wrap, .card)::-webkit-scrollbar { width: 6px; height: 6px; }
+:is(.messages, .rows, .chat, .trace-wrap, .card)::-webkit-scrollbar-track { background: transparent; }
+:is(.messages, .rows, .chat, .trace-wrap, .card)::-webkit-scrollbar-thumb { background: var(--thumb); border-radius: 3px; }
+:is(.messages, .rows, .chat, .trace-wrap, .card)::-webkit-scrollbar-thumb:hover { background: var(--thumb-hover); }
+
 /* сообщения */
 .msg { max-width: 82%; padding: 9px 14px; border-radius: 16px; }
 .msg-head { font-size: 11px; color: var(--muted); margin-bottom: 2px; font-family: var(--mono); }

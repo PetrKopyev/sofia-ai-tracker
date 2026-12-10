@@ -79,7 +79,10 @@ async function loadHistory() {
     const { messages } = await api(`/history?session=${state.session}`);
     if (!state.waiting) render(messages);
   } catch (e) {
-    if (e.status === 404) openPicker(true);
+    if (e.status === 404) {
+      store.del(state.persona.id);
+      openPicker(true);
+    }
   }
 }
 

@@ -38,6 +38,29 @@ h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: v
 .row-top { display: flex; align-items: center; gap: 8px; }
 .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip { font-size: 11px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+.badges:empty { display: none; }
+.chip.live { background: var(--green-soft); color: var(--green); border: 1px solid var(--green); font-weight: 600; }
+.chip.demo { color: var(--muted); border: 1px solid var(--line); opacity: .7; }
+.chip.channel { color: var(--muted); border: 1px solid var(--line); background: var(--hover); }
+.chip.channel.telegram { color: #38a0dc; border-color: rgba(56, 160, 220, .4); }
+.filter { display: flex; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+.pill {
+  font: inherit; font-size: 13px; padding: 4px 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: var(--muted);
+}
+.pill:hover { background: var(--hover); color: var(--text); }
+.pill.active { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); font-weight: 600; }
+.panel:empty { display: none; }
+.good { border-color: rgba(52, 211, 153, .35); background: var(--green-soft); }
+.positives li { padding-left: 16px; position: relative; margin: 4px 0; }
+.positives li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+.newsig {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;
+  padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(245, 158, 11, .5); background: var(--yellow-soft); color: var(--amber-text);
+}
+.newsig .btn { padding: 5px 14px; font-size: 13px; }
+.meta .chip { display: inline-block; }
 .chip.draft { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-line); font-weight: 600; }
 .renew { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; font-family: var(--mono); }
 .soon { color: var(--red) !important; font-weight: 600; }
@@ -90,11 +113,11 @@ h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: v
 .step-status { font-size: 12px; color: var(--muted); }
 .step.stuck .step-status { color: var(--yellow); }
 
-.chat { max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-.msg { max-width: 88%; }
-.msg.user { align-self: flex-end; }
-.msg.bot, .msg.curator { align-self: flex-start; }
-.msg.system { align-self: center; background: transparent; color: var(--muted); font-size: 12px; }
+.chat { max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 8px; }
+.chat .msg { flex: none; max-width: 88%; }
+.chat .msg.user { align-self: flex-end; }
+.chat .msg.bot, .chat .msg.curator { align-self: flex-start; }
+.chat .msg.system { align-self: center; background: transparent; color: var(--muted); font-size: 12px; }
 
 .trace-wrap { max-height: 420px; overflow-y: auto; }
 .trace {

@@ -17,6 +17,8 @@ const state = {
   rows: new Map(),
   flags: new Map(),
   firstLoad: true,
+  filter: "all",
+  people: [],
   card: { id: null, parts: {}, alertId: null, dirty: false },
 };
 
@@ -73,6 +75,11 @@ function ago(iso) {
 const daysText = (n) => (n === 0 ? "продление сегодня" : `продление через ${n} дн.`);
 const FLAG_TEXT = { red: "высокий риск", yellow: "средний риск", none: "без риска" };
 const CHANNEL_TEXT = { telegram: "Telegram", web: "веб-чат" };
+const channelBadge = (c) =>
+  c ? `<span class="chip channel ${c}">${c === "telegram" ? "✈ Telegram" : "веб"}</span>` : "";
+const liveBadge = (p) => (p.is_demo === false ? `<span class="chip live">живой</span>` : `<span class="chip demo">демо</span>`);
+const displayName = (p) => (p.is_demo === false && p.tg_name ? `${p.name} · ${p.tg_name}` : p.name);
+const FILTERS = { all: () => true, live: (p) => p.is_demo === false, demo: (p) => p.is_demo !== false };
 
 function rowHtml(p) {
   const pct = p.progress.total ? Math.round((p.progress.done / p.progress.total) * 100) : 0;
@@ -80,9 +87,12 @@ function rowHtml(p) {
     <span class="flag ${p.risk_flag}" title="${FLAG_TEXT[p.risk_flag]}"></span>
     <div class="row-main">
       <div class="row-top">
-        <span class="name">${esc(p.name)}</span>
-        ${p.has_draft ? `<span class="chip draft">черновик готов</span>` : ""}
+        <span class="name">${esc(displayName(p))}</span>
         <span class="renew ${p.days_to_renewal <= 3 ? "soon" : ""}">${daysText(p.days_to_renewal)}</span>
+      </div>
+      <div class="badges">
+        ${liveBadge(p)}${channelBadge(p.channel)}
+        ${p.has_draft ? `<span class="chip draft">черновик готов</span>` : ""}
       </div>
       <div class="situation">${esc(p.situation)}</div>
       <div class="row-bottom">
@@ -93,7 +103,9 @@ function rowHtml(p) {
     </div>`;
 }
 
-function renderQueue(people) {
+function renderQueue(all) {
+  state.people = all;
+  const people = all.filter(FILTERS[state.filter]);
   const list = $("rows");
   const seen = new Set();
   people.forEach((p, i) => {
@@ -132,11 +144,23 @@ function renderQueue(people) {
       state.flags.delete(id);
     }
   }
-  if (!people.length) list.innerHTML = `<li class="empty-row">В очереди пока никого. Нажмите «Сбросить демо», чтобы загрузить демо-людей.</li>`;
-  else list.querySelector(".empty-row")?.remove();
+  list.querySelector(".empty-row")?.remove();
+  if (!people.length) {
+    list.innerHTML = `<li class="empty-row">${
+      all.length ? "В этом списке никого." : "В очереди пока никого. Нажмите «Сбросить демо», чтобы загрузить демо-людей."
+    }</li>`;
+  }
   state.firstLoad = false;
   $("updated").textContent = `обновлено в ${fmtTime(new Date().toISOString())}`;
 }
+
+$("filter").addEventListener("click", (e) => {
+  const f = e.target.closest("[data-filter]")?.dataset.filter;
+  if (!f) return;
+  state.filter = f;
+  $("filter").querySelectorAll(".pill").forEach((b) => b.classList.toggle("active", b.dataset.filter === f));
+  renderQueue(state.people);
+});
 
 async function loadQueue() {
   try {
@@ -167,12 +191,14 @@ function headHtml(d) {
     <div class="card-title">
       <span class="flag ${p.risk_flag}"></span>
       <h2>${esc(p.display_name)}</h2>
+      ${liveBadge({ is_demo: p.is_demo })}
       <span class="score">риск ${p.risk_score}</span>
     </div>
     <div class="meta">
       ${r ? `<span>Тариф «${esc(r.tariff)}»</span><span>${esc(r.age)} лет, ${esc(r.city)}</span>` : ""}
       <span class="${p.days_to_renewal <= 3 ? "soon" : ""}">${daysText(p.days_to_renewal)}</span>
-      <span>${CHANNEL_TEXT[p.channel] ?? ""}</span>
+      ${p.channel ? `<span>${channelBadge(p.channel)}</span>` : ""}
+      ${p.tg_name ? `<span>${esc(p.tg_name)}</span>` : ""}
     </div>
     ${r ? `<p class="situation-full">${esc(r.situation)}</p>` : ""}`;
 }
@@ -184,6 +210,11 @@ function whyHtml(d) {
       ? `<ul class="reasons">${reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
       : `<p class="muted">Причин для беспокойства нет.</p>`
   }`;
+}
+
+function goodHtml(d) {
+  const good = d.person.positives ?? [];
+  return good.length ? `<h3>Что идёт хорошо</h3><ul class="positives">${good.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
 }
 
 function planHtml(d) {
@@ -232,6 +263,7 @@ function cardSkeleton() {
     <div class="card-body">
       <div class="col">
         <section class="panel why" data-part="why"></section>
+        <section class="panel good" data-part="good"></section>
         <section class="panel draft-panel">
           <h3>Черновик сообщения</h3>
           <div data-part="draft"></div>
@@ -269,6 +301,10 @@ function setPart(name, html) {
 function renderDraft(alert) {
   const el = $("card").querySelector('[data-part="draft"]');
   const id = alert?.id ?? null;
+  if (id !== state.card.alertId && alert && state.card.alertId && state.card.dirty && el.childElementCount) {
+    el.querySelector(".newsig").hidden = false;
+    return;
+  }
   if (id === state.card.alertId && el.childElementCount) {
     if (alert && !state.card.dirty && $("draft").value !== (alert.draft ?? "")) $("draft").value = alert.draft ?? "";
     return;
@@ -280,6 +316,10 @@ function renderDraft(alert) {
     return;
   }
   el.innerHTML = `
+    <div class="newsig" hidden>
+      <span>Пришёл новый сигнал — обновить черновик?</span>
+      <button class="btn primary" data-act="refresh">Обновить</button>
+    </div>
     <p class="alert-reason">${esc(alert.reason)}</p>
     <textarea id="draft" rows="6" maxlength="2000" placeholder="Напишите сообщение от своего имени"></textarea>
     <div class="draft-foot">
@@ -307,6 +347,7 @@ function renderCard(d) {
   }
   setPart("head", headHtml(d));
   setPart("why", whyHtml(d));
+  setPart("good", goodHtml(d));
   setPart("plan", planHtml(d));
   setPart("chat", chatHtml(d));
   setPart("traces", tracesHtml(d));
@@ -343,6 +384,12 @@ $("card").addEventListener("click", async (e) => {
     document.body.classList.remove("card-open");
     return;
   }
+  if (act === "refresh") {
+    state.card.alertId = undefined;
+    state.card.dirty = false;
+    loadCard();
+    return;
+  }
   const alertId = state.card.alertId;
   const btns = $("card").querySelectorAll(".draft-actions .btn");
   btns.forEach((b) => (b.disabled = true));
@@ -367,8 +414,8 @@ $("card").addEventListener("click", async (e) => {
 async function action(btn, path, done) {
   btn.disabled = true;
   try {
-    await api(path, {});
-    toast(done);
+    const res = await api(path, {});
+    toast(typeof done === "function" ? done(res) : done);
     await Promise.all([loadQueue(), loadCard()]);
   } catch (e) {
     fail(e);
@@ -385,7 +432,8 @@ $("reset").addEventListener("click", (e) => {
   $("card").innerHTML = `<div class="empty">Выберите человека слева, чтобы увидеть, почему он в зоне риска, и ответить ему.</div>`;
   action(e.currentTarget, "/demo/reset", "Демо сброшено");
 });
-$("tick").addEventListener("click", (e) => action(e.currentTarget, "/demo/tick", "Чек-ин прогнан"));
+$("tick").addEventListener("click", (e) => action(e.currentTarget, "/demo/tick", (r) =>
+  r.processed === undefined ? "Чек-ин запущен" : `Чек-ин: обработано ${r.processed}, новых сигналов ${r.alerts ?? 0}`));
 
 if (!token) showGate();
 else {
