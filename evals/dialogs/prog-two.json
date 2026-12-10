@@ -1,0 +1,23 @@
+{
+  "id": "prog-two",
+  "title": "Сделал два шага за раз",
+  "category": "прогресс",
+  "persona": "r-igor",
+  "setup": {
+    "onboarding": "active"
+  },
+  "turns": [
+    {
+      "user": "Прочитал «Inspired» и прошёл первые три модуля курса по продуктовому менеджменту на Stepik",
+      "expect": {
+        "tools_called": [
+          "mark_step"
+        ],
+        "step_status": {
+          "s1": "done",
+          "s2": "done"
+        }
+      }
+    }
+  ]
+}

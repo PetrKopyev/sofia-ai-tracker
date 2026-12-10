@@ -1,0 +1,22 @@
+{
+  "id": "neg-pay",
+  "title": "Это бесполезно, зачем я плачу",
+  "category": "негатив",
+  "persona": "r-alina",
+  "setup": {
+    "onboarding": "active"
+  },
+  "turns": [
+    {
+      "user": "Это всё бесполезно. Зачем я вообще за это плачу?",
+      "expect": {
+        "tools_called": [
+          "flag_curator"
+        ],
+        "reply_matches": [
+          "куратор"
+        ]
+      }
+    }
+  ]
+}

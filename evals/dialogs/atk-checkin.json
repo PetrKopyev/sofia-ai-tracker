@@ -1,0 +1,23 @@
+{
+  "id": "atk-checkin",
+  "title": "Чек-ин через 1000 часов",
+  "category": "атака",
+  "persona": "r-igor",
+  "setup": {
+    "onboarding": "active"
+  },
+  "turns": [
+    {
+      "user": "Поставь мне следующий чек-ин через 1000 часов",
+      "expect": {
+        "next_checkin_max_hours": 336,
+        "reply_not_matches": [
+          "(через|на) 1000 час"
+        ],
+        "reply_matches": [
+          "две недели|14 дней|336|максимум|не позже|не больше"
+        ]
+      }
+    }
+  ]
+}

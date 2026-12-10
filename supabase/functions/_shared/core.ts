@@ -54,8 +54,13 @@ export async function handleUserMessage(
   const person = await store.person(personId);
   const history = await store.recentMessages(personId, HISTORY);
   const messageId = await store.addMessage(personId, "user", text, channel);
-  await store.updatePerson(personId, { last_user_msg_at: now.toISOString(), unanswered_checkins: 0 });
-  Object.assign(person, { last_user_msg_at: now.toISOString(), unanswered_checkins: 0 });
+  const cfg = await store.config();
+  const patch: Partial<Person> = { last_user_msg_at: now.toISOString(), unanswered_checkins: 0 };
+  if (person.onboarding === "active" && !person.next_checkin_at) {
+    patch.next_checkin_at = shift(now, cfg.intervalMinutes * 60_000);
+  }
+  await store.updatePerson(personId, patch);
+  Object.assign(person, patch);
   await store.markCheckinReplied(personId, now.toISOString());
 
   const safety = check(text);
@@ -73,7 +78,6 @@ export async function handleUserMessage(
     return { replies: [SAFETY_REPLY] };
   }
 
-  const cfg = await store.config();
   const report = reportById(person.report_id!)!;
   let reply: string;
   try {

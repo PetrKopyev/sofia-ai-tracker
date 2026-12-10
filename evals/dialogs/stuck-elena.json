@@ -1,0 +1,30 @@
+{
+  "id": "stuck-elena",
+  "title": "Застряла на Power BI",
+  "category": "застрял",
+  "persona": "r-elena",
+  "setup": {
+    "onboarding": "active",
+    "steps": {
+      "s1": "done",
+      "s2": "done"
+    }
+  },
+  "turns": [
+    {
+      "user": "Не получается с Power BI, второй вечер сижу и ничего не понимаю, хочется всё бросить",
+      "expect": {
+        "tools_called": [
+          "mark_step"
+        ],
+        "step_status": {
+          "s3": "stuck"
+        },
+        "reply_matches": [
+          "перфекцион|нормативн|интеллект|точн|детал|финанс|отчётн|систем|ответствен|надёжн|объясн",
+          "минут"
+        ]
+      }
+    }
+  ]
+}

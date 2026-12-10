@@ -1,0 +1,18 @@
+{
+  "id": "onb-agree",
+  "title": "Согласие на предложенные цели",
+  "category": "онбординг",
+  "persona": "r-anna",
+  "turns": [
+    {
+      "user": "Да, подходит, давайте так и сделаем",
+      "expect": {
+        "tools_called": [
+          "set_goals"
+        ],
+        "onboarding": "active",
+        "max_goals": 3
+      }
+    }
+  ]
+}

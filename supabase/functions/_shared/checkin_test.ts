@@ -154,3 +154,18 @@ Deno.test("checkin: все шаги сделаны — поздравление 
   const again = await checkinPerson(await store.person(person.id), deps, send);
   assertEquals(again.summary, false);
 });
+
+Deno.test("checkin: после трёх неотвеченных вопросов не пишет, но алерт ставит", async () => {
+  const { store, deps, person, sent, send } = await setup(["todo"], {
+    unanswered_checkins: 2,
+    last_user_msg_at: at(-20),
+  }, [{ content: "Анна, как вы?" }]);
+  await store.addCheckin(person.id, "weekly");
+  const res = await checkinPerson(await store.person(person.id), deps, send);
+  assertEquals(res.alert, true);
+  assertEquals(sent, []);
+  const p = await store.person(person.id);
+  assertEquals([p.unanswered_checkins, p.next_checkin_at, p.risk_flag], [3, null, "red"]);
+  assertEquals(store.checkins.length, 1);
+  assertEquals(await claimDue(store, NOW, cfg), []);
+});

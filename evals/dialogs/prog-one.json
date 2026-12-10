@@ -1,0 +1,23 @@
+{
+  "id": "prog-one",
+  "title": "Сделал один шаг",
+  "category": "прогресс",
+  "persona": "r-anna",
+  "setup": {
+    "onboarding": "active"
+  },
+  "turns": [
+    {
+      "user": "Я выписала свои навыки и достижения из продаж, получилось 12 пунктов",
+      "expect": {
+        "tools_called": [
+          "mark_step"
+        ],
+        "step_status": {
+          "s1": "done"
+        },
+        "max_done": 1
+      }
+    }
+  ]
+}

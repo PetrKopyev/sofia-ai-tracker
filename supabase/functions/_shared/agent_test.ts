@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { type AgentCtx, MAX_REPLY, runAgent } from "./agent.ts";
+import { type AgentCtx, MAX_REPLY, runAgent, textToolCalls } from "./agent.ts";
 import { reportById } from "./db.ts";
 import { MockLLM } from "./llm.ts";
 import { MemoryStore } from "./memstore.ts";
@@ -96,4 +96,27 @@ Deno.test("agent: старт без сообщения пользователя 
   const llm = new MockLLM([{ content: "Предлагаю цели" }]);
   await runAgent(ctx, null, llm);
   assertEquals(llm.requests[0].messages.at(-1)!.content, KICKOFF);
+});
+
+Deno.test("agent: вызов инструмента текстом в ответе модели выполняется и не попадает человеку", async () => {
+  const { store, ctx } = await setup();
+  const llm = new MockLLM([
+    { content: 'mark_step\n{"plan_step_id":"s1","status":"done"}' },
+    { content: "Отлично, шаг отмечен." },
+  ]);
+  assertEquals(await runAgent(ctx, "сделала первый шаг", llm), "Отлично, шаг отмечен.");
+  assertEquals((await store.steps(ctx.person.id))[0].status, "done");
+  assertEquals(llm.requests[1].messages.at(-2)!.tool_calls![0].name, "mark_step");
+});
+
+Deno.test("agent: разбор текстовых вызовов — повторы, обрывки и текст вокруг", () => {
+  const garbled = '[TOOL_CALL_START]schedule_checkin\n{"in_hours":336}\n[TOOL_CALL_START]schedule_checkin\n{\n' +
+    '[TOOL_CALL_START]schedule_checkin\n"in_hours":336\n}';
+  const a = textToolCalls(garbled);
+  assertEquals(a.calls.map((c) => [c.name, c.arguments]), [["schedule_checkin", '{"in_hours":336}']]);
+  assertEquals(a.text, "");
+  const b = textToolCalls('[TOOL_CALL_START]set_goals\n{"goals":[{"title":"Т","plan_step_ids":["s1"]}]}\nЦели сохранены.');
+  assertEquals(b.calls[0].arguments, '{"goals":[{"title":"Т","plan_step_ids":["s1"]}]}');
+  assertEquals(b.text, "Цели сохранены.");
+  assertEquals(textToolCalls("Обычный ответ без вызовов."), { calls: [], text: "Обычный ответ без вызовов." });
 });

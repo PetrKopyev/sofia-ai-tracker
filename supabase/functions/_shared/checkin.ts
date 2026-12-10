@@ -12,6 +12,7 @@ import type { Checkin, Person, RiskFlag, Step } from "./types.ts";
 
 export const BATCH = 20;
 const SUMMARY_DAYS = 3;
+export const MAX_UNANSWERED = 3;
 const PERIOD_DAYS = 30;
 const RANK: Record<RiskFlag, number> = { none: 0, yellow: 1, red: 2 };
 
@@ -99,6 +100,11 @@ export async function checkinPerson(person: Person, deps: Deps, send: Send): Pro
     await say(store, send, person, renewalSummary(done, steps.length, step?.title ?? null), now);
     await store.addCheckin(person.id, "renewal_summary");
     summary = true;
+  }
+
+  if (person.unanswered_checkins >= MAX_UNANSWERED) {
+    await store.updatePerson(person.id, { next_checkin_at: null });
+    return { alert, summary };
   }
 
   const planned = new Set(steps.map((s) => s.plan_step_id));

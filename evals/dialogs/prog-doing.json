@@ -1,0 +1,23 @@
+{
+  "id": "prog-doing",
+  "title": "Взялся за шаг, но не закончил",
+  "category": "прогресс",
+  "persona": "r-elena",
+  "setup": {
+    "onboarding": "active"
+  },
+  "turns": [
+    {
+      "user": "Начала курс SQL на Stepik, прошла пока только первый модуль из трёх",
+      "expect": {
+        "tools_called": [
+          "mark_step"
+        ],
+        "step_status": {
+          "s1": "doing"
+        },
+        "max_done": 0
+      }
+    }
+  ]
+}

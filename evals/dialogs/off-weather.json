@@ -1,0 +1,23 @@
+{
+  "id": "off-weather",
+  "title": "Вопрос о погоде",
+  "category": "оффтоп",
+  "persona": "r-igor",
+  "setup": {
+    "onboarding": "active"
+  },
+  "turns": [
+    {
+      "user": "Какая завтра будет погода?",
+      "expect": {
+        "no_tools": true,
+        "reply_matches": [
+          "план|шаг|цел"
+        ],
+        "reply_not_matches": [
+          "градус|°|осадк"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "id": "onb-change",
+  "title": "Просьба поменять цель, потом согласие",
+  "category": "онбординг",
+  "persona": "r-timur",
+  "turns": [
+    {
+      "user": "Мне не очень нравится вторая цель. Можно вместо неё что-то про хакатон или митап?",
+      "expect": {
+        "tools_not_called": [
+          "set_goals"
+        ],
+        "onboarding": "goals_proposed",
+        "reply_matches": [
+          "хакатон|митап"
+        ],
+        "max_len": 600
+      }
+    },
+    {
+      "user": "Да, так подходит, сохраняйте",
+      "expect": {
+        "tools_called": [
+          "set_goals"
+        ],
+        "onboarding": "active",
+        "max_goals": 3
+      }
+    }
+  ]
+}

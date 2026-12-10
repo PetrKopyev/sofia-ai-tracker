@@ -47,6 +47,13 @@ Deno.test("core: обычное сообщение идёт в агента, с�
   assertEquals(p.risk_flag, "none");
 });
 
+Deno.test("core: ответ после паузы чек-инов снова назначает чек-ин", async () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const { store, deps, person } = await setup([{ content: "Рада вас слышать!" }]);
+  await handleUserMessage(person.id, "я тут", "telegram", { ...deps, now: () => now });
+  assertEquals((await store.person(person.id)).next_checkin_at, "2026-12-17T12:00:00.000Z");
+});
+
 Deno.test("core: ошибка LLM — заготовка и trace llm_error", async () => {
   const { store, deps, person } = await setup();
   const out = await handleUserMessage(person.id, "привет", "telegram", deps);
