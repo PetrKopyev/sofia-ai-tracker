@@ -3,7 +3,13 @@ import type { Alert } from "./types.ts";
 
 export const CRISIS_PRIORITY = 100;
 
-const mergeReasons = (a: string, b: string) => [...new Set([...a.split("; "), ...b.split("; ")])].join("; ");
+const reasonKind = (r: string) => r.match(/^[^:\d]*/)![0];
+
+const mergeReasons = (a: string, b: string) => {
+  const byKind = new Map<string, string>();
+  for (const r of [...a.split("; "), ...b.split("; ")]) byKind.set(reasonKind(r), r);
+  return [...byKind.values()].join("; ");
+};
 
 export async function raiseAlert(
   store: Store,

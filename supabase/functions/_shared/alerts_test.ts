@@ -16,6 +16,15 @@ Deno.test("alerts: один открытый алерт — приоритет m
   assertEquals(store.alerts.length, 2);
 });
 
+Deno.test("alerts: причина того же вида заменяет старую, порядок сохраняется", async () => {
+  const store = new MemoryStore();
+  await raiseAlert(store, "p", "Неотвеченных чек-инов: 2", 1, null);
+  await raiseAlert(store, "p", "Молчит больше 3 дней", 1, null);
+  await raiseAlert(store, "p", "Неотвеченных чек-инов: 3", 1, null);
+  await raiseAlert(store, "p", "Молчит больше 4 дней; застрял", 1, null);
+  assertEquals(store.alerts[0].reason, "Неотвеченных чек-инов: 3; Молчит больше 4 дней; застрял");
+});
+
 Deno.test("alerts: гонка на создании — уникальный индекс, алерт сливается с уже созданным", async () => {
   const store = new MemoryStore();
   const first = await raiseAlert(store, "p", "молчит", 2, null);
